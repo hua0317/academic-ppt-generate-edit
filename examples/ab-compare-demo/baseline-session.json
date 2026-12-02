@@ -1,0 +1,19 @@
+{
+  "group": "A (base agent, SYNTHETIC EXAMPLE — not a real run)",
+  "data_source": "synthetic example for format demonstration only",
+  "input": "same synthetic fixture as B group (same-input condition shown for format)",
+  "metrics": {
+    "page_count_ratio": 0.857,
+    "quotes_verbatim_ratio": 0.44,
+    "number_errors": 3,
+    "master_untouched": false,
+    "render_defects": 2,
+    "notes_coverage": 0.29,
+    "end_to_end_seconds": 95,
+    "rework_pages": 3,
+    "replan_rounds": 2,
+    "export_retry_rounds": 2,
+    "manual_edit_shapes": 11
+  },
+  "notes": "模拟典型失败：摘要整段入页、0.847 取整为 0.85、占位图、母版被覆盖、备注复制页面文字、导出后字体替换"
+}
