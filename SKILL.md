@@ -192,7 +192,11 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
 - references/template-contract.md：模板槽位纪律与字体策略
 - references/failure-catalog.md：异常处置目录
 - references/editing-checklist.md：edit 模式最小改动、diff 与回退
+- references/gain-measurement.md：使用增益 A/B 公平对照测量规程
 - examples/minimal_example.md：最小调用示例（**示意输出已标明为示例**）
 - examples/workorder-demo.json：合成施工单样例（非正式案例）
+- examples/page-gold-standard.md：页级金标准格式（可复用判分资源）
+- examples/ab-compare-demo/：增益对照记录示例（skill 侧真实自测数据、
+  baseline 侧为显式标注的合成示例，不冒充正式对照）
 - examples/selfcheck.py + examples/make_fixture.py：端到端自测（合成夹具，
   非正式案例；run: `python examples/selfcheck.py`）
