@@ -1,0 +1,198 @@
+---
+name: academic-ppt-generate-edit
+description: >
+  学术演示稿生成与编辑：把论文或研究材料组织成主线清楚、证据可追溯、
+  可在给定模板内交付的学术 PPT。generate 模式按目标模板版式与占位符逐页成稿，
+  edit 模式对起始稿做部件级最小编辑；每页保留对论文图、表、章节或数据的定位与
+  原文摘录，页面数字逐字核验（防抄错、防取整）；导出 PDF/PNG 并做渲染检查；
+  全部改动留痕可回退。当任务要求基于 /input 的论文或研究材料生成或修改学术
+  演示稿，并将可编辑 pptx、导出件与结构化结果交付到 /app/output 时使用。
+---
+
+# 学术 PPT 生成与编辑：组织页面，也保留证据映射
+
+本技能的题眼是 **"一页一个主张，主张必须挂证据"**：成品 PPT 必须能在指定
+模板中打开、放映、继续编辑；同时每一页的主张、数字、图表、图注都能回指论文
+的图、表、章节或数据，且未被改写。排版与导出是手段，证据闭环才是目的。
+
+## 一分钟快速开始
+
+```bash
+cat /input/case.json                 # case_id、mode、slide_count、audience、output_contract
+cat /input/task.md                   # 任务要求、证据范围、完成标准
+ls -R /input /input/artifacts 2>/dev/null
+find / -maxdepth 4 -name resources.yaml 2>/dev/null   # 钉住的工具路径
+mkdir -p /app/work /app/output
+# 0. 模板与起始稿体检（槽位、主题字体、已有页）——生成页级施工单的事实依据
+python /skills/weekly-skill/scripts/pptx_inspect.py \
+    --template /input/target-template.pptx --deck /input/starting-deck.pptx \
+    --out /app/work/inspect_report.json
+# 1. 论文文本与图表就位
+pdftotext -layout /input/paper.pdf /app/work/paper.txt   # 文件名以实际为准
+python /skills/weekly-skill/scripts/pdf_figures.py \
+    --pdf /input/paper.pdf --outdir /app/work/figs --index /app/work/figure_index.json
+# 2. 写页级施工单并校验（模式、页数、密度、证据映射、备注全在此强制）
+python /skills/weekly-skill/scripts/validate_workorder.py \
+    --workorder /app/work/slide-workorder.json --out /app/work/validation.json
+# 3. 构建（模板继承，母版零改动）
+python /skills/weekly-skill/scripts/build_deck.py \
+    --workorder /app/work/slide-workorder.json --template /input/target-template.pptx \
+    --workdir /app/work --out /app/output/presentation.pptx \
+    --report /app/output/build_report.json --content-map /app/output/content_map.json
+# 4. 证据逐字核验 + 导出 + 渲染检查
+python /skills/weekly-skill/scripts/verify_evidence.py \
+    --source-text /app/work/paper.txt --content-map /app/output/content_map.json \
+    --out /app/output/verify_report.json
+python /skills/weekly-skill/scripts/render_export.py \
+    --pptx /app/output/presentation.pptx --outdir /app/output
+python /skills/weekly-skill/scripts/check_render.py \
+    --pptx /app/output/presentation.pptx --pdf /app/output/presentation.pdf \
+    --content-map /app/output/content_map.json \
+    --out /app/output/render_check.json
+# 5. 组装 result.json（output_contract 全字段）
+python /skills/weekly-skill/scripts/build_result.py \
+    --case /input/case.json --pptx /app/output/presentation.pptx \
+    --pdf /app/output/presentation.pdf --content-map /app/output/content_map.json \
+    --workorder-validation /app/work/validation.json \
+    --evidence-report /app/output/verify_report.json \
+    --build-report /app/output/build_report.json \
+    --render-check /app/output/render_check.json \
+    --out /app/output/result.json
+# 若技能未装在默认路径：find / -name pptx_kit.py -path '*scripts*' 2>/dev/null
+```
+
+## 硬性原则（违反任一条即视为失败）
+
+1. **实际输入文件是唯一事实依据**。逐字节读 /input 材料（PDF 用 pdftotext/
+   pdftoppm 读真实内容）；不依据文件名、领域标签猜测内容；不新增材料外的
+   事实、数字、图表。材料未提供的信息留空并写入 uncertainty。
+2. **先事实表，后写页面**。从 paper.txt 抽取"事实表"（数字/结论/图注→来源
+   文件+页/节/图号）写入 /app/work/fact_table.md；workorder 的
+   source_refs[].quote 必须逐字摘自 paper.txt，verify_evidence.py 会逐字核验
+   子串一致性；页面数字必须与原文完全一致，**禁止按印象取整**。
+3. **图只能引用，不能编造**。页面图一律来自 pdf_figures.py 从论文 PDF 裁取的
+   原图（含原图注）；禁止放占位图、禁止凭空画曲线。图注文字只能取自
+   figure_index.json 的 caption_text。裁取不确定的图写入 uncertainty。
+4. **模板继承，母版零改动**。generate 模式只向模板包追加 slide/notes/media
+   部件，slideMasters/slideLayouts/theme 任何部件不得改写（build_report.json
+   的 untouched_master_parts 可复核）；文字只用版式占位符与主题字体，不在
+   run 属性里硬编码字体名或字号覆盖模板层级。
+5. **页数、模式、受众精确执行**。slide_count 与 case 一致；模板自带样例页
+   先删除（非母版资源，改动留痕）；edit 模式只对起始稿做 ops 指定的最小编辑，
+   动手前自动快照 before_snapshot.pptx。
+6. **诚实状态与早存渐进**。status 五值（success/partial/failed/undetermined/
+   refused）如实填写；任何无法满足的核验项不得谎称通过。开工 5 分钟内先把
+   partial 状态的 result.json 与当前 pptx 写入 /app/output，之后就地更新；
+   单次回复不要试图输出超长 JSON——分文件、分次写（每回复 ≤16384 token
+   含推理）。
+
+## 标准流程与预算（共 900 秒 / 64 请求，按秒分配）
+
+| 步骤 | 上限 | 要点 |
+|-|-|-|
+| 1 读契约 | 60s | case.json + task.md 一次读完，提取 output_contract 全部字段名 |
+| 2 预检与材料就位 | 150s | resources.yaml、模板体检、论文文本与图表裁取 |
+| 3 事实表与施工单 | 240s | fact_table → slide-workorder.json → validate（失败必修） |
+| 4 构建/编辑 | 180s | build_deck 一次成型；edit 模式逐 ops 执行 |
+| 5 核验闭环 | 180s | verify_evidence + render_export + check_render |
+| 6 交付 | 90s | result.json + plan.json + changes.md + 证据文件就位 |
+
+任一步超时即压缩后续步骤；剩 120s 时停止新改动，只整理并落盘当前成果，
+把未完成的项如实写入 exceptions。
+
+### 第 1 步 读契约（≤60 秒）
+
+从 case.json 提取：case_id、mode（generate/edit；缺失时按"是否提供
+starting-deck.pptx"判定并记录）、slide_count、audience、language、
+output_contract **全部字段名**——result.json 必须逐字段给出外加 case_id
+（字段语义见 references/result-contract.md；output_contract 缺失时用该文件
+的默认骨架）。材料与工件以实际文件为准：material.json、
+artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
+均在 /input 下实际存在与否为准，不臆测。
+
+### 第 2 步 预检与材料就位（≤150 秒）
+
+- `find / -maxdepth 4 -name resources.yaml`：钉住的工具路径（office-renderer、
+  pdf-text/pdf-render、font-discovery 等）；缺项时先查再降级（见
+  references/failure-catalog.md）。
+- pptx_inspect.py 输出 inspect_report.json：slide 尺寸、主题字体
+  （major/minor 的 latin/ea）、版式清单与占位符槽位（type/idx/坐标盒）、
+  已有页文本摘要。**施工单的 layout 与槽位选择必须依据该报告。**
+- 论文文本：`pdftotext -layout` 全量抽取；长文先读摘要/目录/图表题注再精读
+  任务涉及的节。图表：pdf_figures.py 按图注定位 + 墨迹带裁取，输出
+  figure_index.json（含 caption_text、页码、裁区、uncertainty）。论文无图、
+  图为位图无法取数等按 failure-catalog 处置——**只引用原图，不取数重绘**。
+
+### 第 3 步 事实表与页级施工单（≤240 秒）
+
+- /app/work/fact_table.md：逐条"事实→值→来源（文件，页/节/图表号）"，
+  含论文全部关键数字（性能指标、参数、数据集规模、对照基线）。这是
+  workorder 与 content_map 的底稿。
+- /app/work/slide-workorder.json：页级施工单（完整 schema 见
+  scripts/validate_workorder.py 文档字符串与 examples/workorder-demo.json）。
+  要点：
+  - 每页 role 取自叙事角色枚举（title/context/question/method/evidence/
+    result/discussion/limitations/conclusion/takeaway/ack），规划规程见
+    references/page-planning-protocol.md；
+  - title 为页级主张句 ≤30 字；bullets ≤5 条、每条 ≤20 字；
+  - 每页 source_refs 至少一条，quote 为原文摘录；
+  - notes（讲稿/备注）≥30 字，写过渡、强调点与备询证据，**不得复制页面文字**；
+  - edit 模式另写 ops（replace_text/set_title/append_bullets/add_notes/
+    replace_image/new_slide/delete_slide/reorder）。
+- validate_workorder.py 不过线**不允许构建**；修到 pass 为止。
+
+### 第 4 步 构建 / 编辑（≤180 秒）
+
+- generate：build_deck 以 target-template.pptx 为底包逐页追加。版式按
+  workorder.layout 精确匹配模板版式名，缺名时按角色回退；标题/正文走
+  占位符（坐标继承版式），图片走自由 pic（按 slot 等比适配、居中、不裁切）；
+  备注挂 notesSlide（无 notesMaster 时补最小部件，不改已有母版）。
+- edit：对 starting-deck.pptx 逐 ops 部件级手术（改 a:t 文本、按 blip rid
+  原位换图、挂备注、增删重排页），动手前自动快照
+  /app/work/before_snapshot.pptx。edit 规程与回退见
+  references/editing-checklist.md。
+- 无模板时（正式案例应提供）：python scripts/make_bare_template.py
+  生成最小合规模板并记录 template_missing 异常。
+
+### 第 5 步 核验闭环（≤180 秒）
+
+1. verify_evidence.py：quote 逐字子串核验；页面数字与原文逐字符比对
+   （0.847 不得写成 0.85）；数字仅在图面/表格中、文本层查不到时降为
+   warning（number_only_verifiable_visually）并列入 uncertainty，不静默放过。
+2. render_export.py：office-renderer（soffice）headless 导出 PDF；
+   pdftoppm 生成 PNG 预览。渲染器缺失/超时/失败**不伪造导出件**——留
+   editable_source 交付 partial 并写异常。
+3. check_render.py：R1 页数一致；R2 字体全部嵌入；R3 文字不出页面边界
+   （bbox 容差 2pt）；R4 含图页面图片对象在位。失败项带 detail 定位。
+
+### 第 6 步 交付（≤90 秒）
+
+/app/output 下齐备：
+- presentation.pptx（可编辑源文件）、presentation.pdf（导出件）、
+  preview-*.png（渲染预览）；
+- result.json：case_id + output_contract 全字段（status、editable_source、
+  export_artifact、content_map、compliance_checks、exceptions），另附 plan、
+  sources、uncertainty、change_records（字段语义 references/result-contract.md）；
+- content_map.json（页级证据映射，references/evidence-map-protocol.md）、
+  build_report.json、verify_report.json、render_check.json、
+  /app/work/plan.json（页序规划）与 /app/output/changes.md（改了什么、为什么、
+  如何回退）。
+
+## 异常处置总表
+
+缺图/位图无法取数、模板槽位不足、字体缺失、页数超限、导出失败等的识别与
+降级路径见 references/failure-catalog.md；处置一律：识别 → 降级 → 写异常 →
+不谎称通过。
+
+## 参考文件
+
+- references/result-contract.md：result.json 与 content_map 字段语义
+- references/page-planning-protocol.md：主线提取、叙事角色、信息密度规则
+- references/evidence-map-protocol.md：证据映射格式与核验规则
+- references/template-contract.md：模板槽位纪律与字体策略
+- references/failure-catalog.md：异常处置目录
+- references/editing-checklist.md：edit 模式最小改动、diff 与回退
+- examples/minimal_example.md：最小调用示例（**示意输出已标明为示例**）
+- examples/workorder-demo.json：合成施工单样例（非正式案例）
+- examples/selfcheck.py + examples/make_fixture.py：端到端自测（合成夹具，
+  非正式案例；run: `python examples/selfcheck.py`）
