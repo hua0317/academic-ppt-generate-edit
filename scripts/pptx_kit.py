@@ -811,9 +811,11 @@ def delete_slides(pkg, slide_parts):
                     extra.append(nfull)
                     extra.append(nfull.replace("notesSlides/",
                                                "notesSlides/_rels/") + ".rels")
-    # 删除部件与 content-type override
+    # 删除部件与 content-type override（slide 与其 notesSlide 一并清理，
+    # 防止悬空 override 触发严格解析器的修复提示）
+    all_doomed = list(doomed) + [p for p in extra if p.endswith(".xml")]
     ct_root = pkg.content_types_root()
-    doomed_overrides = {"/" + p for p in doomed}
+    doomed_overrides = {"/" + p for p in all_doomed}
     for rel in list(ct_root):
         if rel.tag == "{%s}Override" % NS["ct"] and \
                 rel.get("PartName") in doomed_overrides:
