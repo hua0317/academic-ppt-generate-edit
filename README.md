@@ -20,8 +20,8 @@
 | scripts/check_render.py | 渲染机械核验 R1–R4（页数/字体嵌入/边界/图片在位） |
 | scripts/build_result.py | 组装 result.json（output_contract 全字段 + 诚实 status） |
 | scripts/make_bare_template.py | 模板缺失降级：最小合规模板生成 |
-| references/*.md | 契约与规程（页级规划、证据映射、模板纪律、异常目录、编辑清单） |
-| examples/ | 最小示例、demo 施工单（合成）、夹具生成器、端到端自测 |
+| references/*.md | 契约与规程（页级规划、证据映射、模板纪律、异常目录、编辑清单、增益测量） |
+| examples/ | 最小示例、demo 施工单（合成）、页级金标准格式、A/B 对照示例（baseline 侧合成标注）、夹具生成器、端到端自测 |
 
 ## 依赖与安装
 
@@ -57,5 +57,9 @@
 
 ## 版本
 
+- v1.1（2026-12-02）：按评分维度补强——新增增益测量规程
+  （references/gain-measurement.md）、A/B 对照示例（baseline 侧合成标注）、
+  页级金标准格式说明；修复 delete_slides 未清理 notesSlide content-type
+  override 的悬空引用问题。
 - v1.0（2026-12-02）：首版。双模式（generate/edit）+ 纯标准库 OOXML
   工具包 + 证据逐字核验 + 渲染机械核验 + 合成夹具端到端自测。
