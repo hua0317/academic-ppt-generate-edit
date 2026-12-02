@@ -1,0 +1,96 @@
+{
+  "_comment": "示例（非正式案例）：合成论文 DEM0 的施工单样例。quote 摘自 examples 自测生成的合成论文文本；正式运行时由 Agent 依据真实论文生成。",
+  "case_id": "DEMO-GEN-01",
+  "mode": "generate",
+  "audience": "导师组组会",
+  "language": "zh",
+  "slide_count": 7,
+  "slides": [
+    {
+      "no": 1, "role": "title", "layout": "Title Slide",
+      "title": "GADF-Swin：土壤水分反演的混合模型",
+      "bullets": [], "figures": [],
+      "source_refs": [
+        {"kind": "section", "ref": "Title", "locator": "p.1",
+         "quote": "Synthetic Study on Soil Moisture Retrieval"}
+      ],
+      "notes": "开场 30 秒：一句话说明本文解决大尺度土壤水分监测问题，预告模型名与核心提升（见第 4 页）。被问动机时引用 Introduction 的流域管理背景。"
+    },
+    {
+      "no": 2, "role": "context", "layout": "Title and Content",
+      "title": "背景：大尺度土壤水分监测仍是难题",
+      "bullets": ["流域管理需要尺度化监测", "现有深度学习模型融合不足"],
+      "figures": [],
+      "source_refs": [
+        {"kind": "section", "ref": "Introduction", "locator": "p.1",
+         "quote": "1. Introduction. Soil moisture monitoring at scale remains a challenge for watershed management."}
+      ],
+      "notes": "过渡：从应用需求引出方法缺口，为下一页研究问题做铺垫。强调缺口是'多波段融合'而非数据量。"
+    },
+    {
+      "no": 3, "role": "question", "layout": "Title and Content",
+      "title": "研究问题：如何融合 SWIR 与 NIR 波段",
+      "bullets": ["提出 GADF 门控注意力模块", "Swin Transformer 编码"],
+      "figures": [],
+      "source_refs": [
+        {"kind": "section", "ref": "Methods", "locator": "p.2",
+         "quote": "2. Methods. The gated attention depthwise fusion (GADF) module combines SWIR and NIR bands before a Swin Transformer encoder with 8 heads and a window size of 8."}
+      ],
+      "notes": "讲清 GADF 模块在两个波段融合中的位置；备询：窗口大小 8、8 头注意力均按原文表述，勿即兴改数。"
+    },
+    {
+      "no": 4, "role": "evidence", "layout": "Title and Content",
+      "title": "验证曲线：R2 达 0.847，优于 LSTM",
+      "bullets": ["GADF-Swin R2 = 0.847", "LSTM 基线 R2 = 0.754"],
+      "figures": [
+        {"ref": "Figure 1", "png": "figs/Figure_1_p1.png", "slot": "content",
+         "caption": "Figure 1. Validation R2 across training epochs for GADF-Swin and the LSTM baseline on the ISMN benchmark."}
+      ],
+      "source_refs": [
+        {"kind": "figure", "ref": "Figure 1", "locator": "p.1",
+         "quote": "Figure 1. Validation R2 across training epochs for GADF-Swin and the LSTM baseline on the ISMN benchmark."},
+        {"kind": "section", "ref": "Abstract", "locator": "p.1",
+         "quote": "Abstract. We propose GADF-Swin, a hybrid model. It reaches an R2 of 0.847 and RMSE of 0.031 m3/m3 on the ISMN benchmark, a 12.4% improvement over the LSTM baseline (R2 = 0.754)."}
+      ],
+      "notes": "先指图讲两条曲线分离趋势，再给出两个 R2 数字（与摘要一致）。被问基准时说明 ISMN benchmark 与 12.4% 提升口径来自摘要。"
+    },
+    {
+      "no": 5, "role": "result", "layout": "Title and Content",
+      "title": "横向对比：测试 R2 领先 0.802",
+      "bullets": ["Transformer 0.802", "GADF-Swin 0.847"],
+      "figures": [
+        {"ref": "Figure 2", "png": "figs/Figure_2_p2.png", "slot": "content",
+         "caption": "Figure 2. Test R2 of four models on the held-out continental split."}
+      ],
+      "source_refs": [
+        {"kind": "figure", "ref": "Figure 2", "locator": "p.2",
+         "quote": "Figure 2. Test R2 of four models on the held-out continental split."},
+        {"kind": "table", "ref": "Table 1", "locator": "p.2",
+         "quote": "Table 1. Model comparison. GADF-Swin: R2 0.847, RMSE 0.031 m3/m3, parameters 1.2M."}
+      ],
+      "notes": "强调 held-out continental split 的公平性；数字表 1 与图 2 一致（0.847/0.031 m3/m3/1.2M 参数），被问参数量时引表 1。0.802 只见于图 2 图面，核验时按 number_only_verifiable_visually 记 warning。"
+    },
+    {
+      "no": 6, "role": "discussion", "layout": "Title and Content",
+      "title": "消融：融合模块贡献 +0.039 R2",
+      "bullets": ["增益集中于干旱区（>40% 覆盖）", "融合模块贡献 +0.039 R2"],
+      "figures": [],
+      "source_refs": [
+        {"kind": "section", "ref": "Results and discussion", "locator": "p.2",
+         "quote": "3. Results and discussion. The ablation shows the fusion module contributes +0.039 R2; the largest gains appear in arid regions (>40% coverage)."}
+      ],
+      "notes": "解释为什么干旱区增益最大；提醒听众此为消融结论，非独立测试集结果。"
+    },
+    {
+      "no": 7, "role": "conclusion", "layout": "Title and Content",
+      "title": "结论：R2 0.847，RMSE 0.031",
+      "bullets": ["较 LSTM 提升 12.4%", "RMSE 0.031 m3/m3"],
+      "figures": [],
+      "source_refs": [
+        {"kind": "section", "ref": "Abstract", "locator": "p.1",
+         "quote": "a 12.4% improvement over the LSTM baseline (R2 = 0.754)."}
+      ],
+      "notes": "收尾 20 秒复述主结论与两个关键数字；指出下一步可探讨窗口大小敏感性（原文未展开，诚实说明）。"
+    }
+  ]
+}
