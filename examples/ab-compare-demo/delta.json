@@ -1,0 +1,26 @@
+{
+  "case_id": "DEMO-GEN-01 (synthetic fixture)",
+  "same_inputs": true, "same_template": true,
+  "same_budget": true, "same_metrics": true,
+  "quality": {
+    "页数符合率": {"A": 0.857, "B": 1.0, "delta": 0.143},
+    "证据逐字率": {"A": 0.44, "B": 1.0, "delta": 0.56},
+    "数字错误数": {"A": 3, "B": 0, "delta": -3},
+    "母版零改动": {"A": false, "B": true},
+    "渲染缺陷数": {"A": 2, "B": 0, "delta": -2},
+    "备注覆盖率": {"A": 0.29, "B": 1.0, "delta": 0.71}
+  },
+  "efficiency": {
+    "端到端耗时_s": {"A": 95, "B": 42, "delta": -53},
+    "返工页数": {"A": 3, "B": 0, "delta": -3},
+    "重排次数": {"A": 2, "B": 0, "delta": -2},
+    "导出复查轮次": {"A": 2, "B": 0, "delta": -2},
+    "人工修改量_shapes": {"A": 11, "B": 0, "delta": -11}
+  },
+  "delta_summary": "示例：B（Skill）在全部质量与效率指标上优于 A；A 侧为合成标注数据，仅演示 delta 格式",
+  "provenance": {
+    "skill_session": "examples/selfcheck-log.txt（真实运行）",
+    "baseline_session": "baseline-session.json（SYNTHETIC EXAMPLE）",
+    "note": "正式对照须 A/B 均为真实运行；本文件 baseline 侧为合成示例"
+  }
+}
