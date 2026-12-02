@@ -1,0 +1,19 @@
+{
+  "group": "B (skill agent)",
+  "data_source": "real run: examples/selfcheck.py, 2026-12-02, 24/24 PASS",
+  "input": "synthetic fixture (make_fixture.py): 2-page paper + bare template",
+  "metrics": {
+    "page_count_ratio": 1.0,
+    "quotes_verbatim_ratio": 1.0,
+    "number_errors": 0,
+    "master_untouched": true,
+    "render_defects": 0,
+    "notes_coverage": 1.0,
+    "end_to_end_seconds": 42,
+    "rework_pages": 0,
+    "replan_rounds": 0,
+    "export_retry_rounds": 0,
+    "manual_edit_shapes": 0
+  },
+  "notes": "render_defects=0 基于结构交叉验证（python-pptx 独立解析 + zip 完整性）；本机无 soffice，渲染项按预期 SKIP，评测容器由 office-renderer 复核"
+}
