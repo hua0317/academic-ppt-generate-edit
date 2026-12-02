@@ -1,0 +1,30 @@
+# examples/selfcheck.py 真实运行日志（2026-12-02，Windows 11 + Python 3.11；
+# 合成夹具，非正式案例；render 项因本机无 soffice 按预期 SKIP，评测容器由
+# office-renderer 提供渲染后该项参与核验）
+PASS  pdf_figures: 定位 Figure 1/2               ['Figure 1', 'Figure 2', 'Table 1']
+PASS  validate_workorder: generate 施工单         {"pass": true, "errors": [], "written": "C:\\Users\\lenovo\\AppData\\Local\\Temp
+PASS  build_deck: generate                     {"pass": true, "errors": [], "out": "C:\\Users\\lenovo\\AppData\\Local\\Temp\\br
+PASS  模板继承: 母版部件零改动                            
+PASS  结构: 页数 == 7                              7
+PASS  结构: 主张句在位                                
+PASS  结构: 图在位                                  
+PASS  verify_evidence: 正向 quote 逐字             9/9
+PASS  verify_evidence: 图面数字降为 warning          2
+PASS  verify_evidence: 改错必被抓                   
+PASS  validate_workorder: edit 施工单             
+PASS  build_deck: edit                         {"pass": true, "errors": [], "out": "C:\\Users\\lenovo\\AppData\\Local\\Temp\\br
+PASS  edit: 快照存在                               
+PASS  edit: 标题已替换                              
+PASS  edit: 正文已替换                              
+PASS  edit: 页数 == 3                            
+PASS  edit: 备注页总数正确（不重复挂接）                     3
+PASS  edit: 备注为第二版（就地替换）                       
+PASS  edit: 含图页 blip 可定位                       ['rIdImg2']
+PASS  edit: replace_image 字节已换且关系不变            ppt/media/image1.png
+PASS  edit: replace_image 后包可重开且页数不变           
+PASS  build_result: 组装成功                       
+PASS  build_result: 契约字段齐全                     
+PASS  build_result: 无导出件时 status != success    
+SKIP  render: soffice/libreoffice not in PATH（评测容器由 office-renderer 提供）
+
+24/24 checks passed
