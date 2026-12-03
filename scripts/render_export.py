@@ -17,8 +17,14 @@ import sys
 import time
 
 
+def tool(name):
+    """钉住工具路径优先（resources.yaml）：环境变量 PDFTOPPM 等指定。"""
+    return os.environ.get(name.upper(), name)
+
+
 def find_office():
-    for env_key in ("PLAYGROUND_OFFICE_BIN", "SOFFICE_BIN"):
+    for env_key in ("PLAYGROUND_OFFICE_BIN", "SOFFICE_BIN",
+                    "OFFICE_RENDERER", "SOFFICE"):
         v = os.environ.get(env_key)
         if v and os.path.exists(v):
             return v
@@ -85,7 +91,7 @@ def main():
 
     try:
         proc2 = subprocess.run(
-            ["pdftoppm", "-png", "-r", "110", out_pdf,
+            [tool("pdftoppm"), "-png", "-r", "110", out_pdf,
              os.path.join(args.outdir, "preview")],
             capture_output=True, timeout=180)
         report["previews"] = sorted(
