@@ -24,7 +24,11 @@ import pptx_kit  # noqa: E402
 
 
 def run(cmd, timeout=120):
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    # 按字节捕获再 UTF-8 解码，避免 Windows locale（GBK）下崩溃
+    proc = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    proc.stdout = proc.stdout.decode("utf-8", "replace")
+    proc.stderr = proc.stderr.decode("utf-8", "replace")
+    return proc
 
 
 def pdf_page_count(pdf):
