@@ -109,10 +109,15 @@ class Pkg:
             self.report["added_parts"].append(name)
 
     def save(self, out_path):
-        """重写 zip（避免重复条目），保留原部件顺序后追加新部件。"""
+        """重写 zip（避免重复条目），保留原部件顺序后追加新部件。
+        条目时间戳固定为 1980-01-01（zip 纪元）：同输入重建字节一致，
+        支撑版本协议的字节级 diff 与可复跑核验。"""
         with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zf:
             for name, data in self.parts.items():
-                zf.writestr(name, data)
+                zi = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                zi.compress_type = zipfile.ZIP_DEFLATED
+                zi.external_attr = 0o600 << 16
+                zf.writestr(zi, data)
         self.report["saved_as"] = out_path
 
     # -- 结构发现 ---------------------------------------------------
