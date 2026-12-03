@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """check_render.py — 导出件机械核验：页数、字体嵌入、文字出界、图片在位。
 
@@ -23,6 +23,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pptx_kit  # noqa: E402
 
 
+def tool(name):
+    """钉住工具路径优先（resources.yaml）：环境变量 PDFTOTEXT/PDFINFO/
+    PDFFONTS/PDFIMAGES 指定；缺省回退 PATH。"""
+    return os.environ.get(name.upper(), name)
+
+
 def run(cmd, timeout=120):
     # 按字节捕获再 UTF-8 解码，避免 Windows locale（GBK）下崩溃
     proc = subprocess.run(cmd, capture_output=True, timeout=timeout)
@@ -33,7 +39,7 @@ def run(cmd, timeout=120):
 
 def pdf_page_count(pdf):
     try:
-        out = run(["pdfinfo", pdf], 60).stdout
+        out = run([tool("pdfinfo"), pdf], 60).stdout
         for line in out.splitlines():
             if line.startswith("Pages:"):
                 return int(line.split(":", 1)[1].strip())
@@ -41,7 +47,7 @@ def pdf_page_count(pdf):
         pass
     try:
         # 回退：pdftotext 按换页符计数（poppler 输出每页一个 \f）
-        out = run(["pdftotext", pdf, "-"], 120).stdout
+        out = run([tool("pdftotext"), pdf, "-"], 120).stdout
         n = out.count("\f")
         return n if n > 0 else None
     except Exception:
@@ -67,7 +73,7 @@ def check(pptx, pdf, min_images):
     # R2 字体嵌入
     emb_ok, emb_detail = True, ""
     try:
-        fonts = run(["pdffonts", pdf], 60).stdout.splitlines()
+        fonts = run([tool("pdffonts"), pdf], 60).stdout.splitlines()
         body = [l for l in fonts[2:] if l.strip() and not l.startswith("-")]
         not_emb = []
         for l in body:
@@ -87,7 +93,7 @@ def check(pptx, pdf, min_images):
     # R3 文字出界
     bound_ok, bound_detail = True, ""
     try:
-        bbox = run(["pdftotext", "-bbox", pdf, "-"], 120).stdout
+        bbox = run([tool("pdftotext"), "-bbox", pdf, "-"], 120).stdout
         root = ET.fromstring(bbox.encode("utf-8"))
         W = H = None
         for page in root.iter("{http://www.w3.org/1999/xhtml}page"):
@@ -109,7 +115,7 @@ def check(pptx, pdf, min_images):
     img_ok, img_detail = True, ""
     if min_images:
         try:
-            listing = run(["pdfimages", "-list", pdf], 120).stdout.splitlines()
+            listing = run([tool("pdfimages"), "-list", pdf], 120).stdout.splitlines()
             per_page = {}
             for l in listing[2:]:
                 parts = l.split()
