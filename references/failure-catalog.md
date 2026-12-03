@@ -25,4 +25,5 @@
 | 导出失败/超时 | soffice 缺失、非零退出、超时 | 交付 editable_source，status=partial，exceptions 记 export_failed；不伪造 PDF |
 | 页数不一致 | check_render R1 失败 | 排查 pptx 注册残留（stale rels/override）；修后重导 |
 | PDF 加密/损坏 | pdftotext 非零退出 | exceptions 记 paper_unreadable，status=undetermined，请人工补料 |
+| 扫描件/图片型 PDF（无文本层） | pdf_figures 退出码 4（no_text_layer，全文词数 <20） | ① 用 resources.yaml 钉住的 ocr-tool 对论文 OCR → 文本层 → 重跑 pdftotext/pdf_figures；② OCR 不可用：图表改按整页渲染引用（full_page_png），页面主张只能来自任务说明，quote 核验标注 quote_not_verifiable_visually，status 最高 partial，exceptions 记 paper_scanned |
 | 预算将尽 | 剩 120s | 停止新改动，落盘当前成果 + partial result.json，未完成项写 exceptions |
