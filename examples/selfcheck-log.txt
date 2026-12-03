@@ -1,4 +1,4 @@
-自测运行记录（真实运行输出，非手写）。环境：Windows 11 + Python 3.11 + poppler 24 + Pillow；2026-12-03 复跑（v1.4）。
+自测运行记录（真实运行输出，非手写）。环境：Windows 11 + Python 3.11 + poppler 24 + Pillow；2026-12-03 复跑（v1.5）。
 
 PASS  pdf_figures: 定位 Figure 1/2               ['Figure 1', 'Figure 2', 'Table 1']
 PASS  validate_workorder: generate 施工单         {"pass": true, "errors": [], "written": "C:\\Users\\lenovo\\Documents\\bohr\\鎴戠殑
@@ -7,6 +7,7 @@ PASS  模板继承: 母版部件零改动
 PASS  结构: 页数 == 7                              7
 PASS  结构: 主张句在位                                
 PASS  结构: 图在位                                  
+PASS  确定性: 同输入双跑字节一致                           run1=769d53ce7d run2=769d53ce7d
 PASS  verify_evidence: 正向 quote 逐字             9/9
 PASS  verify_evidence: 图面数字降为 warning          2
 PASS  verify_evidence: 改错必被抓                   
@@ -19,6 +20,7 @@ PASS  edit: 正文已替换
 PASS  edit: 页数 == 3                            
 PASS  edit: 备注页总数正确（不重复挂接）                     3
 PASS  edit: 备注为第二版（就地替换）                       
+PASS  diff_decks: 逐页 diff 与 ops 对应             {1: 'modified', 2: 'modified', 3: 'added'}
 PASS  edit: 含图页 blip 可定位                       ['rIdImg2']
 PASS  edit: replace_image 字节已换且关系不变            ppt/media/image1.png
 PASS  edit: replace_image 后包可重开且页数不变           
@@ -27,4 +29,4 @@ PASS  build_result: 契约字段齐全
 PASS  build_result: 无导出件时 status != success    
 SKIP  render: soffice/libreoffice not in PATH（评测容器由 office-renderer 提供）
 
-25/25 checks passed
+27/27 checks passed
