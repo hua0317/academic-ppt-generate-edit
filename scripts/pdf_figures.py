@@ -299,6 +299,25 @@ def page_px_size(pdf, page_no, dpi):
     return struct.unpack(">II", head[16:24])
 
 
+def dump_reading_order(pages, out_txt):
+    """按阅读顺序导出文本：逐页、逐栏（split_columns 已把同一视觉行按
+    >15pt 间距切段），行内按段首 x 排序后拼接。pdftotext 朴素文本输出的
+    双栏交错会把左栏句尾与右栏句头拼成假相邻（跨栏拼接文本可冒充
+    逐字引用）；verify_evidence 与此处用同一口径，quote 只能落在
+    栏内真实连续文本上。"""
+    lines_out = []
+    for page in pages:
+        for ln in page["lines"]:
+            txt = ln["text"].strip()
+            if txt:
+                lines_out.append(txt)
+        lines_out.append("")  # 页间空行
+    os.makedirs(os.path.dirname(os.path.abspath(out_txt)) or ".", exist_ok=True)
+    with open(out_txt, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines_out))
+    return out_txt
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pdf", required=True)
