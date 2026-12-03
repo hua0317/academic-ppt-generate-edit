@@ -1,0 +1,168 @@
+{
+  "pdf": "C:\\Users\\lenovo\\Documents\\bohr\\我的工作空间\\testrun\\real_onecol.pdf",
+  "dpi": 150,
+  "figures": [
+    {
+      "label": "Figure 1",
+      "label_no": "1",
+      "kind": "figure",
+      "page": 3,
+      "caption_text": "Figure 1: The Transformer - model architecture.",
+      "crop_box_px": [
+        406,
+        153,
+        868,
+        820
+      ],
+      "position": "above_caption",
+      "png": "figs1\\Figure_1_p3.png",
+      "full_page_png": "figs1\\page-p003-03.png",
+      "area_ratio": 0.404,
+      "uncertainty": []
+    },
+    {
+      "label": "Figure 2",
+      "label_no": "2",
+      "kind": "figure",
+      "page": 4,
+      "caption_text": "Figure 2: (left) Scaled Dot-Product Attention. (right) Multi-Head Attention consists of several attention layers running in parallel.",
+      "crop_box_px": [
+        304,
+        150,
+        974,
+        496
+      ],
+      "position": "above_caption",
+      "png": "figs1\\Figure_2_p4.png",
+      "full_page_png": "figs1\\page-p004-04.png",
+      "area_ratio": 0.21,
+      "uncertainty": []
+    },
+    {
+      "label": "Table 1",
+      "label_no": "1",
+      "kind": "table",
+      "page": 6,
+      "caption_text": "Table 1: Maximum path lengths, per-layer complexity and minimum number of sequential operations for different layer types. n is the sequence length, d is the representation dimension, k is the kernel size of convolutions and r the size of the neighborhood in restricted self-attention.",
+      "crop_box_px": [
+        244,
+        235,
+        1030,
+        390
+      ],
+      "position": "below_caption",
+      "png": "figs1\\Table_1_p6.png",
+      "full_page_png": "figs1\\page-p006-06.png",
+      "area_ratio": 0.094,
+      "uncertainty": []
+    },
+    {
+      "label": "Table 2",
+      "label_no": "2",
+      "kind": "table",
+      "page": 8,
+      "caption_text": "Table 2: The Transformer achieves better BLEU scores than previous state-of-the-art models on the English-to-German and English-to-French newstest2014 tests at a fraction of the training cost.",
+      "crop_box_px": [
+        268,
+        196,
+        1006,
+        508
+      ],
+      "position": "below_caption",
+      "png": "figs1\\Table_2_p8.png",
+      "full_page_png": "figs1\\page-p008-08.png",
+      "area_ratio": 0.189,
+      "uncertainty": []
+    },
+    {
+      "label": "Table 3",
+      "label_no": "3",
+      "kind": "table",
+      "page": 9,
+      "caption_text": "Table 3: Variations on the Transformer architecture. Unlisted values are identical to those of the base model. All metrics are on the English-to-German translation development set, newstest2013. Listed perplexities are per-wordpiece, according to our byte-pair encoding, and should not be compared to per-word perplexities.",
+      "crop_box_px": [
+        222,
+        270,
+        1062,
+        801
+      ],
+      "position": "below_caption",
+      "png": "figs1\\Table_3_p9.png",
+      "full_page_png": "figs1\\page-p009-09.png",
+      "area_ratio": 0.322,
+      "uncertainty": []
+    },
+    {
+      "label": "Table 4",
+      "label_no": "4",
+      "kind": "table",
+      "page": 10,
+      "caption_text": "Table 4: The Transformer generalizes well to English constituency parsing (Results are on Section 23 of WSJ)",
+      "crop_box_px": [
+        298,
+        195,
+        976,
+        493
+      ],
+      "position": "below_caption",
+      "png": "figs1\\Table_4_p10.png",
+      "full_page_png": "figs1\\page-p010-10.png",
+      "area_ratio": 0.181,
+      "uncertainty": []
+    },
+    {
+      "label": "Figure 3",
+      "label_no": "3",
+      "kind": "figure",
+      "page": 13,
+      "caption_text": "Figure 3: An example of the attention mechanism following long-distance dependencies in the encoder self-attention in layer 5 of 6. Many of the attention heads attend to a distant dependency of the verb ‘making’, completing the phrase ‘making...more difficult’. Attentions here shown only for the word ‘making’. Different colors represent different heads. Best viewed in color.",
+      "crop_box_px": [
+        250,
+        240,
+        1050,
+        629
+      ],
+      "position": "above_caption",
+      "png": "figs1\\Figure_3_p13.png",
+      "full_page_png": "figs1\\page-p013-13.png",
+      "area_ratio": 0.236,
+      "uncertainty": []
+    },
+    {
+      "label": "Figure 4",
+      "label_no": "4",
+      "kind": "figure",
+      "page": 14,
+      "caption_text": "Figure 4: Two attention heads, also in layer 5 of 6, apparently involved in anaphora resolution. Top: Full attentions for head 5. Bottom: Isolated attentions from just the word ‘its’ for attention heads 5 and 6. Note that the attentions are very sharp for this word.",
+      "crop_box_px": [
+        256,
+        808,
+        1046,
+        1258
+      ],
+      "position": "above_caption",
+      "png": "figs1\\Figure_4_p14.png",
+      "full_page_png": "figs1\\page-p014-14.png",
+      "area_ratio": 0.273,
+      "uncertainty": []
+    },
+    {
+      "label": "Figure 5",
+      "label_no": "5",
+      "kind": "figure",
+      "page": 15,
+      "caption_text": "Figure 5: Many of the attention heads exhibit behaviour that seems related to the structure of the sentence. We give two such examples above, from two different heads from the encoder self-attention at layer 5 of 6. The heads clearly learned to perform different tasks.",
+      "crop_box_px": [
+        254,
+        841,
+        1036,
+        1229
+      ],
+      "position": "above_caption",
+      "png": "figs1\\Figure_5_p15.png",
+      "full_page_png": "figs1\\page-p015-15.png",
+      "area_ratio": 0.235,
+      "uncertainty": []
+    }
+  ]
+}
