@@ -26,6 +26,10 @@
 | 裁图混入邻栏对象 | S2ORC Figure 2 裁入左栏 Table 3 | 中缝空段切分 + 通栏保留（v1.3） |
 | 通栏表格被误切半 | 初版半页限宽策略 | 中缝墨迹判通栏，全宽保留（v1.3） |
 | 多行题注被截断 | Transformer 论文 Table 3 四行题注只收首行 | 续行规则改同字号+齐左缘（v1.4） |
+| zip 时间戳致重建字节漂移 | selfcheck 确定性核验（成员内容一致、文件哈希不同） | Pkg.save 固定 1980 纪元时间戳（v1.6） |
+| 钉住工具在非 PATH 路径 | resources.yaml 机制 + env 覆盖测试 | 全脚本 env→PATH 解析（v1.6） |
+| 扫描件被当成"论文无图" | scanned fixture 测试 | no_text_layer 退出码 4 + OCR 降级（v1.6） |
+| 全量裁图浪费渲染预算 | 900s 预算分析 | 两段式 --index-only + --only（v1.6） |
 | 残留题注行误导判向 | Figure 3/5 方向被词密度裁决反转 | 带高 <3% 页面不参与判向（v1.4） |
 | 删页后悬空 rels/override | PowerPoint 修复提示风险 | delete_slides 全量清理 slide+notes 部件与 override（v1.1） |
 | GBK locale 下子进程崩溃 | 本机 Windows 实测 UnicodeDecodeError | 字节捕获 + UTF-8 errors=replace（v1.2） |
