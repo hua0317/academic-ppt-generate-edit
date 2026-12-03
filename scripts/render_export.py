@@ -58,7 +58,9 @@ def main():
         proc = subprocess.run(
             [office, "--headless", "--convert-to", "pdf",
              "--outdir", args.outdir, args.pptx],
-            capture_output=True, text=True, timeout=args.timeout)
+            capture_output=True, timeout=args.timeout)
+        proc.stdout = proc.stdout.decode("utf-8", "replace")
+        proc.stderr = proc.stderr.decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
         report["exceptions"].append({"type": "export_timeout",
                                      "detail": "soffice exceeded %ds" % args.timeout})
@@ -85,7 +87,7 @@ def main():
         proc2 = subprocess.run(
             ["pdftoppm", "-png", "-r", "110", out_pdf,
              os.path.join(args.outdir, "preview")],
-            capture_output=True, text=True, timeout=180)
+            capture_output=True, timeout=180)
         report["previews"] = sorted(
             os.path.join(args.outdir, f) for f in os.listdir(args.outdir)
             if f.startswith("preview") and f.endswith(".png"))
