@@ -1,0 +1,245 @@
+{
+  "pdf": "C:\\Users\\lenovo\\Documents\\bohr\\我的工作空间\\testrun\\real_twocol.pdf",
+  "dpi": 150,
+  "figures": [
+    {
+      "label": "Figure 1",
+      "label_no": "1",
+      "kind": "figure",
+      "page": 1,
+      "caption_text": "Figure 1: Inline citations and references to figures and",
+      "crop_box_px": [
+        638,
+        466,
+        1094,
+        711
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Figure_1_p1.png",
+      "full_page_png": "figs2\\page-p001-01.png",
+      "area_ratio": 0.14,
+      "uncertainty": [
+        "gutter gap at x≈570px; cropped to caption side"
+      ]
+    },
+    {
+      "label": "Table 1",
+      "label_no": "1",
+      "kind": "table",
+      "page": 2,
+      "caption_text": "Table 1: A comparison of S2ORC with other publicly-available academic text corpora. Of the other corpora: PubMed Central (OA) links to PubMed, which contains 30M papers at the time of writing. AAN links to the ACL Anthology (which contained 25k papers at the time of dataset construction, and 54k papers at the time of writing). Saier and Färber (2019) is derived from arXiv and links to MAG (which contained 213M papers and other non-paper documents at the time of dataset construction, and 226M nodes at the time of writing). RefSeer links to CiteSeerX (which contained 1M papers at the time of dataset construction, and 6M papers at the time of",
+      "crop_box_px": [
+        150,
+        131,
+        1094,
+        358
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Table_1_p2.png",
+      "full_page_png": "figs2\\page-p002-02.png",
+      "area_ratio": 0.129,
+      "uncertainty": []
+    },
+    {
+      "label": "Table 2",
+      "label_no": "2",
+      "kind": "table",
+      "page": 4,
+      "caption_text": "Table 2: Post-processing data quality filters for papers",
+      "crop_box_px": [
+        636,
+        137,
+        1098,
+        466
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Table_2_p4.png",
+      "full_page_png": "figs2\\page-p004-04.png",
+      "area_ratio": 0.188,
+      "uncertainty": [
+        "gutter gap at x≈606px; cropped to caption side"
+      ]
+    },
+    {
+      "label": "Table 3",
+      "label_no": "3",
+      "kind": "table",
+      "page": 5,
+      "caption_text": "Table 3: Statistics on paper provenance. We note that categories are not mutually exclusive and do not sum to 100%. All papers in S2ORC have either a publisher- provided abstract or an associated PDF from which we derive full text and/or bibliography entries, or both.",
+      "crop_box_px": [
+        152,
+        131,
+        602,
+        467
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Table_3_p5.png",
+      "full_page_png": "figs2\\page-p005-05.png",
+      "area_ratio": 0.192,
+      "uncertainty": [
+        "figure side ambiguous (score 3.6 vs 2.6); chose above by lower word density (63 vs 527 words)",
+        "gutter gap at x≈600px; cropped to caption side"
+      ]
+    },
+    {
+      "label": "Figure 2",
+      "label_no": "2",
+      "kind": "figure",
+      "page": 5,
+      "caption_text": "Figure 2: Distribution of papers by Microsoft Aca- demic field of study.",
+      "crop_box_px": [
+        646,
+        139,
+        1092,
+        575
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Figure_2_p5.png",
+      "full_page_png": "figs2\\page-p005-05.png",
+      "area_ratio": 0.249,
+      "uncertainty": [
+        "gutter gap at x≈604px; cropped to caption side"
+      ]
+    },
+    {
+      "label": "Table 5",
+      "label_no": "5",
+      "kind": "table",
+      "page": 6,
+      "caption_text": "Table 5: S2ORC-S CI BERT test results are comparable with reported S CI BERT test results on the set of tasks and datasets from Beltagy et al. (2019), to which we refer the reader for descriptions. Reported statistics are span- level F1 for NER, token-level F1 for PICO, dependency parsing (DEP), and macro-F1 for relation (REL) and text (CLS) classification. We report micro-F1 for ChemProt. All S2ORC-S CI BERT results are the mean ± standard deviation of 5 runs with different random seeds. Beltagy et al. (2019) do not report standard deviation or number of runs.",
+      "crop_box_px": [
+        168,
+        131,
+        1076,
+        499
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Table_5_p6.png",
+      "full_page_png": "figs2\\page-p006-06.png",
+      "area_ratio": 0.21,
+      "uncertainty": []
+    },
+    {
+      "label": "Table 6",
+      "label_no": "6",
+      "kind": "table",
+      "page": 6,
+      "caption_text": "Table 6: Accuracy of paper clustering and bibliography",
+      "crop_box_px": [
+        174,
+        1339,
+        580,
+        1477
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Table_6_p6.png",
+      "full_page_png": "figs2\\page-p006-06.png",
+      "area_ratio": 0.079,
+      "uncertainty": [
+        "gutter gap at x≈604px; cropped to caption side"
+      ]
+    },
+    {
+      "label": "Figure 3",
+      "label_no": "3",
+      "kind": "figure",
+      "page": 7,
+      "caption_text": "Figure 3: Word2vec embeddings associated with 20k",
+      "crop_box_px": [
+        646,
+        352,
+        1092,
+        792
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Figure_3_p7.png",
+      "full_page_png": "figs2\\page-p007-07.png",
+      "area_ratio": 0.251,
+      "uncertainty": [
+        "gutter gap at x≈606px; cropped to caption side"
+      ]
+    },
+    {
+      "label": "Table 7",
+      "label_no": "7",
+      "kind": "table",
+      "page": 7,
+      "caption_text": "Table 7: Sampled papers in clusters from t-SNE em-",
+      "crop_box_px": [
+        648,
+        994,
+        1086,
+        1415
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Table_7_p7.png",
+      "full_page_png": "figs2\\page-p007-07.png",
+      "area_ratio": 0.24,
+      "uncertainty": [
+        "figure side ambiguous (above 4.2 vs below 2.8); chose above_caption by caption position",
+        "gutter gap at x≈606px; cropped to caption side"
+      ]
+    },
+    {
+      "label": "Table 8",
+      "label_no": "8",
+      "kind": "table",
+      "page": 13,
+      "caption_text": "Table 8: PDFs filtered out before G ROBID processing",
+      "crop_box_px": [
+        636,
+        516,
+        1098,
+        1030
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Table_8_p13.png",
+      "full_page_png": "figs2\\page-p013-13.png",
+      "area_ratio": 0.293,
+      "uncertainty": [
+        "gutter gap at x≈606px; cropped to caption side"
+      ]
+    },
+    {
+      "label": "Table 9",
+      "label_no": "9",
+      "kind": "table",
+      "page": 14,
+      "caption_text": "Table 9: Reported and estimated (several papers report",
+      "crop_box_px": [
+        640,
+        308,
+        1094,
+        594
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Table_9_p14.png",
+      "full_page_png": "figs2\\page-p014-14.png",
+      "area_ratio": 0.163,
+      "uncertainty": [
+        "figure side ambiguous (score 4.3 vs 2.9); chose above by lower word density (51 vs 393 words)",
+        "gutter gap at x≈606px; cropped to caption side"
+      ]
+    },
+    {
+      "label": "Figure 4",
+      "label_no": "4",
+      "kind": "figure",
+      "page": 14,
+      "caption_text": "Figure 4: Visualization of contextual representations",
+      "crop_box_px": [
+        656,
+        1054,
+        1088,
+        1435
+      ],
+      "position": "above_caption",
+      "png": "figs2\\Figure_4_p14.png",
+      "full_page_png": "figs2\\page-p014-14.png",
+      "area_ratio": 0.217,
+      "uncertainty": [
+        "gutter gap at x≈606px; cropped to caption side"
+      ]
+    }
+  ]
+}
