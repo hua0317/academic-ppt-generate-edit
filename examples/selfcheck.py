@@ -63,6 +63,58 @@ def main():
     rec("pdf_figures: 定位 Figure 1/2", {"Figure 1", "Figure 2"} <= fig_labels,
         str(sorted(fig_labels)))
 
+    # 1b 两段式：--index-only 纯文本索引 + --only 选择性渲染合并写回
+    tp_idx = os.path.join(fx, "tp_index.json")
+    proc = run_script("pdf_figures.py", "--pdf", os.path.join(fx, "paper.pdf"),
+                      "--outdir", os.path.join(fx, "figs_tp"),
+                      "--index", tp_idx, "--index-only")
+    proc2 = run_script("pdf_figures.py", "--pdf", os.path.join(fx, "paper.pdf"),
+                       "--outdir", os.path.join(fx, "figs_tp"),
+                       "--index", tp_idx, "--only", "Figure 1")
+    tp = json.load(open(tp_idx, encoding="utf-8"))
+    f1 = next((f for f in tp["figures"] if f["label"] == "Figure 1"), {})
+    f2 = next((f for f in tp["figures"] if f["label"] == "Figure 2"), {})
+    rec("pdf_figures: 两段式索引与选择性渲染",
+        proc.returncode == 0 and proc2.returncode == 0
+        and f1.get("rendered") is True and f1.get("png")
+        and f2.get("rendered") is False,
+        "F1 rendered=%s F2 rendered=%s"
+        % (f1.get("rendered"), f2.get("rendered")))
+
+    # 1c 无文本层（扫描件）退出码 4；损坏 PDF 退出码 5（夹具由
+    # make_fixture 生成 scanned.pdf / corrupt.pdf）
+    proc3 = run_script("pdf_figures.py", "--pdf", os.path.join(fx, "scanned.pdf"),
+                       "--outdir", os.path.join(fx, "figs_sc"),
+                       "--index", os.path.join(fx, "sc_idx.json"))
+    rec("pdf_figures: 扫描件退出码 4（no_text_layer）",
+        proc3.returncode == 4, "exit=%s" % proc3.returncode)
+    proc4 = run_script("pdf_figures.py", "--pdf", os.path.join(fx, "corrupt.pdf"),
+                       "--outdir", os.path.join(fx, "figs_bad"),
+                       "--index", os.path.join(fx, "bad_idx.json"))
+    rec("pdf_figures: 损坏 PDF 退出码 5（paper_unreadable）",
+        proc4.returncode == 5, "exit=%s" % proc4.returncode)
+
+    # 1d 工具路径环境变量覆盖（PDFTOTEXT 指向错误路径必失败，指回正确
+    # 路径必成功——证明脚本按 env 优先解析）
+    import shutil as _sh
+    real_pdftotext = _sh.which("pdftotext")
+    env_bad = dict(os.environ, PDFTOTEXT="C:/nonexistent/pdftotext.exe")
+    proc5 = run_script("pdf_figures.py", "--pdf", os.path.join(fx, "paper.pdf"),
+                       "--outdir", os.path.join(fx, "figs_env"),
+                       "--index", os.path.join(fx, "env_idx.json"),
+                       env=env_bad)
+    env_ok = dict(os.environ)
+    if real_pdftotext:
+        env_ok["PDFTOTEXT"] = real_pdftotext
+    proc6 = run_script("pdf_figures.py", "--pdf", os.path.join(fx, "paper.pdf"),
+                       "--outdir", os.path.join(fx, "figs_env"),
+                       "--index", os.path.join(fx, "env_idx2.json"),
+                       env=env_ok)
+    rec("工具路径: env 覆盖生效（错路径失败/正确路径成功）",
+        proc5.returncode == 5 and proc6.returncode == 0,
+        "bad_env exit=%s, good_env exit=%s"
+        % (proc5.returncode, proc6.returncode))
+
     # 2 施工单校验（demo workorder 路径改写为夹具实际路径）
     wo = json.load(open(os.path.join(HERE, "workorder-demo.json"), encoding="utf-8"))
     for s in wo["slides"]:
