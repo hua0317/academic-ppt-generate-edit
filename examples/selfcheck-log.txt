@@ -1,4 +1,4 @@
-自测运行记录（真实运行输出，非手写）。环境：Windows 11 + Python 3.11 + poppler 24 + Pillow；2026-12-03 复跑（v1.6）。
+自测运行记录（真实运行输出，非手写）。环境：Windows 11 + Python 3.11 + poppler 24 + Pillow；2026-12-03 复跑（v1.7）。
 
 python : Exception in thread Thread-13 (_readerthread):
 At line:1 char:239
@@ -27,7 +27,11 @@ PASS  模板继承: 母版部件零改动
 PASS  结构: 页数 == 7                              7
 PASS  结构: 主张句在位                                
 PASS  结构: 图在位                                  
-PASS  确定性: 同输入双跑字节一致                           run1=be3fc1e1e1 run2=be3fc1e1e1
+PASS  确定性: 同输入双跑字节一致                           run1=097e49f700 run2=097e49f700
+PASS  图注上版: 含图页挂 10pt 图注文本框                    
+PASS  缩排: 溢出时自动缩字号                             need=2976879 have=500000 shrunk=11.0
+PASS  run_pipeline: 一条命令端到端交付                  exit=0 status=partial
+PASS  run_pipeline: 12 步摘要齐备且 provisional 先于 verify ['inspect', 'paper_text', 'figure_index', 'validate_workorder']...
 PASS  verify_evidence: 正向 quote 逐字             9/9
 PASS  verify_evidence: 图面数字降为 warning          2
 PASS  verify_evidence: 改错必被抓                   
@@ -49,4 +53,4 @@ PASS  build_result: 契约字段齐全
 PASS  build_result: 无导出件时 status != success    
 SKIP  render: soffice/libreoffice not in PATH（评测容器由 office-renderer 提供）
 
-31/31 checks passed
+35/35 checks passed
