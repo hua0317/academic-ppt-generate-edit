@@ -42,6 +42,7 @@ python /skills/weekly-skill/scripts/build_deck.py \
 # 4. 证据逐字核验 + 导出 + 渲染检查
 python /skills/weekly-skill/scripts/verify_evidence.py \
     --source-text /app/work/paper.txt --content-map /app/output/content_map.json \
+    --figure-index /app/work/figure_index.json \
     --out /app/output/verify_report.json
 python /skills/weekly-skill/scripts/render_export.py \
     --pptx /app/output/presentation.pptx --outdir /app/output
@@ -158,7 +159,9 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
 
 1. verify_evidence.py：quote 逐字子串核验；页面数字与原文逐字符比对
    （0.847 不得写成 0.85）；数字仅在图面/表格中、文本层查不到时降为
-   warning（number_only_verifiable_visually）并列入 uncertainty，不静默放过。
+   warning（number_only_verifiable_visually）并列入 uncertainty，不静默放过；
+   V4 图注一致性核验（页面 figures[].caption 必须与 figure_index 同编号
+   caption_text 一致，防图 3 图注配到图 4 裁图）。
 2. render_export.py：office-renderer（soffice）headless 导出 PDF；
    pdftoppm 生成 PNG 预览。渲染器缺失/超时/失败**不伪造导出件**——留
    editable_source 交付 partial 并写异常。
@@ -193,10 +196,13 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
 - references/failure-catalog.md：异常处置目录
 - references/editing-checklist.md：edit 模式最小改动、diff 与回退
 - references/gain-measurement.md：使用增益 A/B 公平对照测量规程
+- references/evaluation-design.md：创新边界、基线对比与失效模式档案
 - examples/minimal_example.md：最小调用示例（**示意输出已标明为示例**）
 - examples/workorder-demo.json：合成施工单样例（非正式案例）
 - examples/page-gold-standard.md：页级金标准格式（可复用判分资源）
 - examples/ab-compare-demo/：增益对照记录示例（skill 侧真实自测数据、
   baseline 侧为显式标注的合成示例，不冒充正式对照）
+- examples/real-paper-demo/：真实双栏论文（S2ORC, ACL 2020）抽取记录：
+  12/12 题注定位、方向与横向范围逐项目检，及其驱动的 v1.2/v1.3 改进
 - examples/selfcheck.py + examples/make_fixture.py：端到端自测（合成夹具，
   非正式案例；run: `python examples/selfcheck.py`）
