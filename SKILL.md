@@ -58,6 +58,8 @@ python /skills/weekly-skill/scripts/build_result.py \
     --evidence-report /app/output/verify_report.json \
     --build-report /app/output/build_report.json \
     --render-check /app/output/render_check.json \
+    --run-log /app/output/run_log.md \
+    --deck-diff /app/output/deck_diff.json \
     --out /app/output/result.json
 # 若技能未装在默认路径：find / -name pptx_kit.py -path '*scripts*' 2>/dev/null
 ```
@@ -114,15 +116,22 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
 ### 第 2 步 预检与材料就位（≤150 秒）
 
 - `find / -maxdepth 4 -name resources.yaml`：钉住的工具路径（office-renderer、
-  pdf-text/pdf-render、font-discovery 等）；缺项时先查再降级（见
-  references/failure-catalog.md）。
+  pdf-text/pdf-render、font-discovery、ocr-tool 等）。**读到路径后立即导出
+  环境变量**供全部脚本使用（脚本按 环境变量→PATH 顺序查找）：
+  `export PDFTOTEXT=<pdf-text 工具路径> PDFTOPPM=<pdf-render 工具路径>
+   PDFINFO=… PDFFONTS=… PDFIMAGES=… PLAYGROUND_OFFICE_BIN=<office-renderer
+   路径>`；缺项时先查再降级（见 references/failure-catalog.md）。
 - pptx_inspect.py 输出 inspect_report.json：slide 尺寸、主题字体
   （major/minor 的 latin/ea）、版式清单与占位符槽位（type/idx/坐标盒）、
   已有页文本摘要。**施工单的 layout 与槽位选择必须依据该报告。**
 - 论文文本：`pdftotext -layout` 全量抽取；长文先读摘要/目录/图表题注再精读
-  任务涉及的节。图表：pdf_figures.py 按图注定位 + 墨迹带裁取，输出
-  figure_index.json（含 caption_text、页码、裁区、uncertainty）。论文无图、
-  图为位图无法取数等按 failure-catalog 处置——**只引用原图，不取数重绘**。
+  任务涉及的节。图表走**两段式**（省渲染预算）：
+  ① 本步只跑文本层索引 `pdf_figures.py --index-only` → figure_index.json
+  （题注/页码/编号，不渲染）；论文无图、扫描件（退出码 4）、加密损坏
+  （退出码 5）按 failure-catalog 处置——**只引用原图，不取数重绘**；
+  ② 施工单定稿后，仅对用到的图按完整标签选择性渲染：
+  `pdf_figures.py --only "Figure 3"`（合并写回同一 figure_index.json，
+  未渲染条目 rendered=false；裸编号会歧义命中 Figure/Table 同号，禁用）。
 
 ### 第 3 步 事实表与页级施工单（≤240 秒）
 
@@ -140,7 +149,9 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
   要点：
   - 每页 role 取自叙事角色枚举（title/context/question/method/evidence/
     result/discussion/limitations/conclusion/takeaway/ack），规划规程见
-    references/page-planning-protocol.md；
+    references/page-planning-protocol.md；页序先按页面骨架库
+    （references/page-skeletons.md）选骨架序列再实例化，
+    slides[].skeleton_id 留痕；
   - title 为页级主张句 ≤30 字；bullets ≤5 条、每条 ≤20 字；
   - 每页 source_refs 至少一条，quote 为原文摘录；
   - notes（讲稿/备注）≥30 字，写过渡、强调点与备询证据，**不得复制页面文字**；
@@ -148,6 +159,9 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
     references/content-adaptation.md；
   - edit 模式另写 ops（replace_text/set_title/append_bullets/add_notes/
     replace_image/new_slide/delete_slide/reorder）。
+- 施工单定稿后立即对其中 figures[].ref 逐个选择性渲染（--only 完整标签），
+  保证 validate S6 的 png 在位；workorder 的 figures 只能取自
+  figure_index.json 已定位的编号，不得引用索引外图表。
 - validate_workorder.py 不过线**不允许构建**；修到 pass 为止。
 
 ### 第 4 步 构建 / 编辑（≤180 秒）
@@ -198,6 +212,16 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
 降级路径见 references/failure-catalog.md；处置一律：识别 → 降级 → 写异常 →
 不谎称通过。
 
+## 运行日志与预算纪律
+
+- 每执行一条命令，向 /app/output/run_log.md 追加一行：
+  `| 时间 | 命令（截断至 120 字符） | 退出码 | 耗时秒 | 产物 |`——评审据此
+  复跑全流程；build_result 会把 run_log 纳入 result.json。
+- token 纪律：JSON 产物一律用脚本输出的摘要判断走向，**不整文件读入
+  上下文**（figure_index/inspect_report 可数十 KB）；论文文本按节读取，
+  不整篇粘贴。
+- 预算红线：剩 120 秒停止新改动，落盘当前成果 + partial result.json。
+
 ## 参考文件
 
 - references/result-contract.md：result.json 与 content_map 字段语义
@@ -207,6 +231,8 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
 - references/failure-catalog.md：异常处置目录
 - references/editing-checklist.md：edit 模式最小改动、版本协议、diff 与回退
 - references/content-adaptation.md：换受众/换语言/压缩扩写规则（术语数字锁定）
+- references/page-skeletons.md + examples/page-skeletons.json：页面骨架库
+  （8 种角色骨架，骨架→实例化→workorder 页，可复用可扩展）
 - references/gain-measurement.md：使用增益 A/B 公平对照测量规程
 - references/evaluation-design.md：创新边界、基线对比与失效模式档案
 - examples/minimal_example.md：最小调用示例（**示意输出已标明为示例**）
