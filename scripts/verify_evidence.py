@@ -27,8 +27,15 @@ NUM_RE = re.compile(r"[-+]?\d{1,3}(?:,\d{3})*(?:\.\d+)?(?:[eE][-+]?\d+)?%?")
 
 
 def norm(text):
-    """归一化：折叠空白、统一全半角、去连字符断词。"""
+    """归一化：折叠空白、去行尾连字符断词、小写比较。
+
+    PDF 抽取常见把 "publicly-available" 断成 "publicly-\navailable"，
+    折叠空白后成 "publicly- available"；两侧同规则归一，避免逐字核验
+    把原文引用误判为不匹配。仅折叠"字母-空格+字母"（真断词形态），
+    不动 "AI - a method" 这类带空格的合法破折号。
+    """
     t = text.replace("\u3000", " ")
+    t = re.sub(r"([A-Za-z])-\s+([A-Za-z])", r"\1\2", t)
     t = re.sub(r"\s+", " ", t)
     return t.strip().lower()
 
@@ -37,8 +44,27 @@ def numbers(text):
     return NUM_RE.findall(text)
 
 
-def verify(source_text, content_map, figure_index=None):
+def flat(text):
+    """扁平化：去空白与连字符。用于容忍 PDF 抽取排版痕迹（小型大写字母
+    被抽成 "G ROBID"、行尾断词 "publicly-\navailable"），使逐字核验不被
+    排版噪音误判；数字与字母序列仍须全部按序出现，防编造能力不变。"""
+    return re.sub(r"[\s\-\u00ad]+", "", norm(text))
+
+
+def verify(source_text, content_map, figure_index=None, column_text=None):
+    """column_text：按栏序导出的文本（pdf_text.py 产物）。给出时用于
+    识别"跨栏拼接嫌疑"——quote 只在朴素抽取文本命中、在栏序文本不命中，
+    说明它可能把左栏句尾与右栏句头当成了一段原文（假相邻）。判 warning
+    而非 fail：栏序切分本身可能截断真句，不能因此阻塞交付。"""
     src_n = norm(source_text)
+    src_f = flat(source_text)
+    col_f = flat(column_text) if column_text else None
+    # 覆盖率护栏：栏序分段 imperfect（长句可能被段落间隔切断）。仅当
+    # 栏序文本覆盖朴素文本 ≥90% 内容时才启用"跨栏拼接嫌疑"判定，
+    # 且只判较长 quote（<50 字符的短语拼接不出假句，判它只产生噪音）。
+    col_reliable = False
+    if col_f and src_f:
+        col_reliable = len(col_f) >= 0.90 * len(src_f)
     per_page = []
     failures = []
     warnings = []
@@ -49,13 +75,23 @@ def verify(source_text, content_map, figure_index=None):
         for r in refs:
             quote = r.get("quote", "")
             qn_ = norm(quote)
+            mode = ""
             ok = bool(qn_) and qn_ in src_n
+            if not ok and qn_:
+                ok = flat(quote) in src_f
+                mode = "hyphen_spacing_normalized" if ok else ""
             ref_results.append({"ref": r.get("ref"), "kind": r.get("kind"),
-                                "quote_len": len(quote), "verbatim_match": ok})
+                                "quote_len": len(quote), "verbatim_match": ok,
+                                "match_mode": mode or "exact"})
             if not ok:
                 failures.append({"page": pid, "ref": r.get("ref"),
                                  "type": "quote_not_verbatim",
                                  "quote_head": quote[:80]})
+            elif col_reliable and len(qn_) >= 40 and flat(quote) not in col_f:
+                warnings.append({"page": pid, "ref": r.get("ref"),
+                                 "type": "quote_across_columns_suspect",
+                                 "quote_head": quote[:80],
+                                 "detail": "仅朴素抽取命中、栏序文本不命中"})
         # V2/V3 页面数字核对：先查全文，查不到且页面挂有图/表来源时
         # 降为 warning（数字可能仅在图面/表格中，无法从文本层核验），
         # 绝不静默放过——写入 warnings 供 result.json 的 uncertainty 引用。
@@ -123,6 +159,8 @@ def main():
     ap.add_argument("--content-map", dest="content_map", required=True)
     ap.add_argument("--figure-index", dest="figure_index", default=None,
                     help="pdf_figures 产物；给出时核验图注一致性（V4）")
+    ap.add_argument("--column-text", dest="column_text", default=None,
+                    help="pdf_text.py 栏序文本；给出时标注跨栏拼接嫌疑（warning）")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     with open(args.source_text, encoding="utf-8", errors="replace") as fh:
@@ -133,7 +171,11 @@ def main():
     if args.figure_index and os.path.exists(args.figure_index):
         with open(args.figure_index, encoding="utf-8") as fh:
             figidx = json.load(fh)
-    report = verify(src, cmap, figidx)
+    coltxt = None
+    if args.column_text and os.path.exists(args.column_text):
+        with open(args.column_text, encoding="utf-8", errors="replace") as fh:
+            coltxt = fh.read()
+    report = verify(src, cmap, figidx, coltxt)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(report, fh, ensure_ascii=False, indent=2)
