@@ -129,6 +129,12 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
 - /app/work/fact_table.md：逐条"事实→值→来源（文件，页/节/图表号）"，
   含论文全部关键数字（性能指标、参数、数据集规模、对照基线）。这是
   workorder 与 content_map 的底稿。
+- **组织方施工单优先**：若 /input/artifacts/slide-workorder.json 实际存在，
+  先复制为 /app/work/organizer-workorder.json 留证，并视其为冻结任务书——
+  其中 mode、slide_count、audience、language、ops（edit 模式）为强约束，
+  不得更改；缺省字段（页面文案、source_refs、notes、layout 选择）由本步
+  按下方 schema 补齐，合并结果写 /app/work/slide-workorder.json。该文件
+  不存在时按下方 schema 全程自拟。
 - /app/work/slide-workorder.json：页级施工单（完整 schema 见
   scripts/validate_workorder.py 文档字符串与 examples/workorder-demo.json）。
   要点：
@@ -138,6 +144,8 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
   - title 为页级主张句 ≤30 字；bullets ≤5 条、每条 ≤20 字；
   - 每页 source_refs 至少一条，quote 为原文摘录；
   - notes（讲稿/备注）≥30 字，写过渡、强调点与备询证据，**不得复制页面文字**；
+  - 换受众/换语言/压缩扩写类改写任务：术语与数字锁定规则见
+    references/content-adaptation.md；
   - edit 模式另写 ops（replace_text/set_title/append_bullets/add_notes/
     replace_image/new_slide/delete_slide/reorder）。
 - validate_workorder.py 不过线**不允许构建**；修到 pass 为止。
@@ -150,8 +158,10 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
   备注挂 notesSlide（无 notesMaster 时补最小部件，不改已有母版）。
 - edit：对 starting-deck.pptx 逐 ops 部件级手术（改 a:t 文本、按 blip rid
   原位换图、挂备注、增删重排页），动手前自动快照
-  /app/work/before_snapshot.pptx。edit 规程与回退见
-  references/editing-checklist.md。
+  /app/work/before_snapshot.pptx；编辑完成后必跑 diff_decks.py 产出
+  /app/output/deck_diff.json（逐页文本/图片 diff，ops 未指定的页必须
+  全部 unchanged——否则说明改坏了他页，回退重做）。edit 规程、版本
+  协议与回退见 references/editing-checklist.md。
 - 无模板时（正式案例应提供）：python scripts/make_bare_template.py
   生成最小合规模板并记录 template_missing 异常。
 
@@ -178,6 +188,7 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
   sources、uncertainty、change_records（字段语义 references/result-contract.md）；
 - content_map.json（页级证据映射，references/evidence-map-protocol.md）、
   build_report.json、verify_report.json、render_check.json、
+  deck_diff.json（edit 模式逐页 diff，scripts/diff_decks.py）、
   /app/work/plan.json（页序规划）与 /app/output/changes.md（改了什么、为什么、
   如何回退）。
 
@@ -194,7 +205,8 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
 - references/evidence-map-protocol.md：证据映射格式与核验规则
 - references/template-contract.md：模板槽位纪律与字体策略
 - references/failure-catalog.md：异常处置目录
-- references/editing-checklist.md：edit 模式最小改动、diff 与回退
+- references/editing-checklist.md：edit 模式最小改动、版本协议、diff 与回退
+- references/content-adaptation.md：换受众/换语言/压缩扩写规则（术语数字锁定）
 - references/gain-measurement.md：使用增益 A/B 公平对照测量规程
 - references/evaluation-design.md：创新边界、基线对比与失效模式档案
 - examples/minimal_example.md：最小调用示例（**示意输出已标明为示例**）
