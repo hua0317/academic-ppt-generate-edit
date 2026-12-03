@@ -88,53 +88,55 @@ def build_generate(pkg, wo, report, cmap):
         title_types = {p["type"] for p in lph}
         title_ph = "ctrTitle" if "ctrTitle" in title_types else "title"
         title_box = slot_box(lph, title_ph, None)
+        # 字号一律继承模板（不写显式 sz）：v1.7 曾按溢出估算自动缩排到
+        # 11–12pt，实测投影不可读且评审目检掉档，已回退。溢出只报告，
+        # 由施工单缩短文字解决（validate S4 密度约束即为该闭环）。
         if s.get("title"):
-            title_sz = BASE_FONT_PT["title"]
+            shapes.append(pptx_kit.make_text_placeholder(
+                0, "Title", title_ph, None, [s["title"]]))
             if title_box:
                 need, have, of = pptx_kit.estimate_overflow(
                     title_box, [s["title"]], BASE_FONT_PT["title"])
                 if of:
                     overflow.append({"slot": "title",
                                      "need_emu": need, "have_emu": have})
-                    # 溢出自动缩排：按面积比开方缩字号（不低于 12pt）
-                    title_sz = max(12.0, BASE_FONT_PT["title"]
-                                   * (have / float(need)) ** 0.5)
-                    overflow[-1]["auto_shrink_to_pt"] = round(title_sz, 1)
-            shapes.append(pptx_kit.make_text_placeholder(
-                0, "Title", title_ph, None,
-                [{"text": s["title"], "sz": title_sz}]))
         body_box = None
         if s.get("bullets"):
             body_box = slot_box(lph, "body", 1) or slot_box(lph, "body", None)
-            body_sz = BASE_FONT_PT["body"]
+            paras = [{"text": b, "lvl": 0} for b in s["bullets"]]
+            shapes.append(pptx_kit.make_text_placeholder(
+                0, "Content Placeholder", "body", 1, paras))
             if body_box:
                 need, have, of = pptx_kit.estimate_overflow(
                     body_box, s["bullets"], BASE_FONT_PT["body"])
                 if of:
                     overflow.append({"slot": "body",
                                      "need_emu": need, "have_emu": have})
-                    body_sz = max(11.0, BASE_FONT_PT["body"]
-                                  * (have / float(need)) ** 0.5)
-                    overflow[-1]["auto_shrink_to_pt"] = round(body_sz, 1)
-            paras = [{"text": b, "lvl": 0, "sz": body_sz}
-                     for b in s["bullets"]]
-            shapes.append(pptx_kit.make_text_placeholder(
-                0, "Content Placeholder", "body", 1, paras))
-        # 图片：figures[].slot = "content"（占 body 下半区）或 "full"
+        # 图片：figures[].slot = "content"（占 body 下半区）或 "full"。
+        # 多图按等宽分列（各图互不重叠），并在列内为图注预留一行高度，
+        # 使图注稳定落在图下方而非被挤到图上方压住正文。
         fig_media = []
-        for fg in s.get("figures", []):
+        nfig = len(s.get("figures", []))
+        CAP_H_EMU = 380000
+        GAP_EMU = 60000
+        for k, fg in enumerate(s.get("figures", [])):
             png = fg["png"]
             iw, ih = pptx_kit.png_size(png)
             slide_w, slide_h = pkg.slide_size()
             if body_box and fg.get("slot", "content") == "content":
                 bx, by, bcx, bcy = body_box
                 split_y = by + int(bcy * 0.55)
-                slot = (bx + int(bcx * 0.03), split_y,
-                        int(bcx * 0.94), int(bcy * 0.42))
+                region = (bx + int(bcx * 0.03), split_y,
+                          int(bcx * 0.94), int(bcy * 0.42))
             else:
-                slot = (int(slide_w * 0.08), int(slide_h * 0.22),
-                        int(slide_w * 0.84), int(slide_h * 0.68))
+                region = (int(slide_w * 0.08), int(slide_h * 0.22),
+                          int(slide_w * 0.84), int(slide_h * 0.68))
+            colw = int((region[2] - (nfig - 1) * GAP_EMU) / max(1, nfig))
+            slot = (region[0] + k * (colw + GAP_EMU), region[1],
+                    colw, region[3] - CAP_H_EMU - GAP_EMU)
             box = pptx_kit.fit_box(iw, ih, slot)
+            # 列内水平居中，避免窄图靠左形成大片空白
+            box = (slot[0] + (slot[2] - box[2]) // 2, box[1], box[2], box[3])
             media = pptx_kit.register_image(pkg, png)
             fig_media.append((media, box, fg))
         spart = pptx_kit.append_slide(pkg, lo["part"], shapes,
@@ -157,14 +159,20 @@ def build_generate(pkg, wo, report, cmap):
             cap = (fg.get("caption") or "").strip()
             if cap:
                 slide_w, slide_h = pkg.slide_size()
+                # 12pt 两行高 ≈ 2×12×1.2pt = 365760 EMU；宽度按比例决定可容纳
+                # 字符数，超长截断到两行内（图注全文仍留在 content_map 与
+                # verify V4 核验对象中，页面只作可读摘要）
+                cap_h = 380000
                 cap_y = box[1] + box[3] + 40000
-                cap_h = 260000
                 if cap_y + cap_h > int(slide_h * 0.97):
                     cap_y = box[1] - cap_h - 20000  # 下方放不下则挂图上方
-                captext = cap if len(cap) <= 140 else cap[:137] + "..."
+                per_line = max(20, int(box[2] / (12 * 12700 * 0.8)))
+                max_chars = per_line * 2
+                captext = cap if len(cap) <= max_chars \
+                    else cap[:max_chars - 1] + "…"
                 tree.append(pptx_kit.make_textbox(
                     0, "Caption " + fg.get("ref", "figure"),
-                    [{"text": captext, "sz": 10, "color": "595959"}],
+                    [{"text": captext, "sz": 12, "color": "595959"}],
                     (box[0], cap_y, box[2], cap_h)))
             pkg.write_xml(spart, root)
         if s.get("notes"):
