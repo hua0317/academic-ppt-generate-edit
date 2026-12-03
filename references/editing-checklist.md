@@ -6,6 +6,17 @@
 2. build_deck 自动快照 /app/work/before_snapshot.pptx（回退锚点）；
 3. ops 从任务指令逐条翻译，一条指令最多对应一条 op。
 
+## 版本协议（多轮迭代）
+
+- 每轮编辑前快照编号化：/app/work/snapshots/round<N>_before.pptx
+  （N 从 1 递增；首轮即 before_snapshot.pptx 的副本）；
+- 每轮结束后产出 /app/output/diff_round<N>.json：
+  `python /skills/weekly-skill/scripts/diff_decks.py --before round<N>_before.pptx
+   --after 当前成品 --out diff_round<N>.json`——逐页文本/图片 diff，
+  评审无需打开两份 pptx 即可复核"哪一页改了什么"；
+- 交付版必须显式声明：result.json.change_records 写明"交付版 = round<N> 成品"，
+  各轮 diff 与快照路径列表，使任何一轮可独立复跑与回退。
+
 ## 编辑原则
 
 - 最小改动：只改 ops 指定的形状/图片/页，其余字节不动；
@@ -32,4 +43,6 @@ op）。多轮修改时每轮一节，注明轮次与时间。
 - edit 后 slide_count 与任务一致（增删页后重数）；
 - 改动页重新过 verify_evidence（新数字/新主张必须有 source_ref）；
 - 改动页过 check_render（页数、字体、边界）；
+- diff_decks.py 产出逐页 diff（output/deck_diff.json），改动范围与 ops
+  一一对应——ops 未指定的页必须全部 "unchanged"；
 - python-pptx 或等效独立解析器能无错打开成品（结构完整性自证）。
