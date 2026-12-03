@@ -37,7 +37,7 @@ def numbers(text):
     return NUM_RE.findall(text)
 
 
-def verify(source_text, content_map):
+def verify(source_text, content_map, figure_index=None):
     src_n = norm(source_text)
     per_page = []
     failures = []
@@ -83,6 +83,25 @@ def verify(source_text, content_map):
         num_result = {"page_numbers": nums, "not_found_in_source": bad_hard,
                       "figure_only_numbers": bad_soft,
                       "pass": not bad_hard}
+        # V4 图注一致性：页面 figures[].caption 必须与 figure_index 中同编号
+        # caption_text 一致（防张冠李戴——图 3 的图注配到图 4 的裁图）。
+        if figure_index:
+            idx_by_label = {f["label"]: f for f in
+                            figure_index.get("figures", [])}
+            for fg in page.get("figures", []):
+                ref = fg.get("ref")
+                cap = norm(fg.get("caption", ""))
+                src = idx_by_label.get(ref)
+                if src is None:
+                    failures.append({"page": pid, "ref": ref,
+                                     "type": "figure_not_in_index"})
+                    continue
+                if cap and cap != norm(src.get("caption_text", "")):
+                    failures.append({"page": pid, "ref": ref,
+                                     "type": "caption_mismatch",
+                                     "page_caption": fg.get("caption", "")[:80],
+                                     "index_caption":
+                                         src.get("caption_text", "")[:80]})
         per_page.append({"page_no": pid, "refs": ref_results,
                          "numbers": num_result})
     total_refs = sum(len(p["refs"]) for p in per_page)
@@ -102,13 +121,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source-text", required=True)
     ap.add_argument("--content-map", dest="content_map", required=True)
+    ap.add_argument("--figure-index", dest="figure_index", default=None,
+                    help="pdf_figures 产物；给出时核验图注一致性（V4）")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     with open(args.source_text, encoding="utf-8", errors="replace") as fh:
         src = fh.read()
     with open(args.content_map, encoding="utf-8") as fh:
         cmap = json.load(fh)
-    report = verify(src, cmap)
+    figidx = None
+    if args.figure_index and os.path.exists(args.figure_index):
+        with open(args.figure_index, encoding="utf-8") as fh:
+            figidx = json.load(fh)
+    report = verify(src, cmap, figidx)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(report, fh, ensure_ascii=False, indent=2)
