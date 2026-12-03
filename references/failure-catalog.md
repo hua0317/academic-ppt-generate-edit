@@ -16,6 +16,12 @@
 | 多行题注被截断 | 宽页边距版式（NeurIPS 82pt）续行被绝对阈值误杀 | 续行规则改"同字号+齐题注左缘"（v1.4 实测修复） |
 | 残留题注行误导图方向 | 题注下方小带词密度为 0 致判向反转 | 带高 <3% 页面不参与判向（v1.4） |
 | 子进程输出在非 UTF-8 locale 崩溃 | Windows GBK 控制台 UnicodeDecodeError | 字节捕获后 UTF-8 errors=replace 解码（全部脚本统一） |
+| 双栏跨栏拼接假引用通过逐字核验 | 栏序对照：quote 只在朴素文本命中（warning quote_across_columns_suspect）；真实论文实测 3 条、最长 150 字符 | quote 一律从 pdf_text.py 栏序文本取；覆盖率 <90% 时停用该判定避免误报 |
+| 图注遮挡正文（v1.7 掉分主因） | visual_probe V2 墨迹重叠比 1.00 | 图注 12pt、挂图下方、按宽度两行截断；构建后立即跑 visual_probe，硬缺陷写 exceptions 并压 status≤partial |
+| 字号被缩到投影不可读 | visual_probe V3 判 fail（正文 <11pt；图注 <10pt） | 撤销自动缩排，字号一律继承模板；溢出只报告，由施工单缩短文字解决 |
+| 多图页各图重叠 | visual_probe V5b 图压图/图压文字 | 多图按等宽分列 + 列内居中，图注高度预留 |
+| 编排器先校验后渲染 → S6 必挂 | validate_workorder 报 missing figure png（真实案例图未渲染） | 步骤顺序改为 渲染→绑定 png/图注→校验；自测断言强制该顺序 |
+| 施工单 png 相对路径致假缺失 | S6 按施工单目录解析相对路径 | bind_figures 统一写绝对路径；原单备份 .pre-bind.json |
 | 模板缺失 | /input 无 target-template.pptx | make_bare_template.py 生成最小模板；exceptions 记 template_missing |
 | 模板槽位不足 | 版式无 body 占位符 | 合并要点优先；必须时加自由 textbox（不改占位符样式），记录 exception |
 | 起始稿缺失（edit） | mode=edit 但无 starting-deck.pptx | 不虚构起始稿：改按 generate 从模板成稿，exceptions 记 starting_deck_missing，status=partial |
