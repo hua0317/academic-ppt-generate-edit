@@ -103,10 +103,11 @@ def main():
     rec("结构: 图在位", "Figure 1" in texts[3] or any(
         "media/image" in n for n in pkg.parts))
 
-    # 5 证据核验：正向
+    # 5 证据核验：正向（含 V4 图注一致性）
     proc = run_script("verify_evidence.py",
                       "--source-text", os.path.join(fx, "paper.txt"),
                       "--content-map", os.path.join(out, "content_map.json"),
+                      "--figure-index", os.path.join(fx, "figure_index.json"),
                       "--out", os.path.join(out, "verify_report.json"))
     vr = json.load(open(os.path.join(out, "verify_report.json"), encoding="utf-8"))
     rec("verify_evidence: 正向 quote 逐字",
@@ -126,6 +127,22 @@ def main():
                       "--content-map", bad_path,
                       "--out", os.path.join(wd, "vr_bad.json"))
     rec("verify_evidence: 改错必被抓", proc.returncode != 0)
+
+    # 6b 图注一致性负向：把第 5 页 Figure 2 的图注换成 Figure 1 的（张冠李戴必被抓）
+    cm2 = json.load(open(os.path.join(out, "content_map.json"), encoding="utf-8"))
+    cm2["pages"][4]["figures"][0]["caption"] = \
+        "Figure 2. Validation R2 across training epochs for GADF-Swin and the LSTM baseline on the ISMN benchmark."
+    bad2_path = os.path.join(wd, "cm_bad2.json")
+    json.dump(cm2, open(bad2_path, "w", encoding="utf-8"), ensure_ascii=False)
+    proc = run_script("verify_evidence.py",
+                      "--source-text", os.path.join(fx, "paper.txt"),
+                      "--content-map", bad2_path,
+                      "--figure-index", os.path.join(fx, "figure_index.json"),
+                      "--out", os.path.join(wd, "vr_bad2.json"))
+    vr2 = json.load(open(os.path.join(wd, "vr_bad2.json"), encoding="utf-8"))
+    rec("verify_evidence: 图注张冠李戴必被抓",
+        proc.returncode != 0 and any(
+            f.get("type") == "caption_mismatch" for f in vr2["failures"]))
 
     # 7 edit 模式
     edit_wo = {
