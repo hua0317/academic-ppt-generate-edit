@@ -1,1 +1,2 @@
 https://github.com/hua0317/academic-ppt-generate-edit
+SKILL.md
