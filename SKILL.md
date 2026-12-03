@@ -27,13 +27,20 @@ mkdir -p /app/work /app/output
 python /skills/weekly-skill/scripts/pptx_inspect.py \
     --template /input/target-template.pptx --deck /input/starting-deck.pptx \
     --out /app/work/inspect_report.json
-# 1. 论文文本与图表就位
+# 1. 论文文本与图表索引就位（两段式：先文本索引，施工单定稿后再渲染用图）
 pdftotext -layout /input/paper.pdf /app/work/paper.txt   # 文件名以实际为准
 python /skills/weekly-skill/scripts/pdf_figures.py \
-    --pdf /input/paper.pdf --outdir /app/work/figs --index /app/work/figure_index.json
+    --pdf /input/paper.pdf --outdir /app/work/figs \
+    --index /app/work/figure_index.json --index-only
 # 2. 写页级施工单并校验（模式、页数、密度、证据映射、备注全在此强制）
+#    （若 /input/artifacts/slide-workorder.json 存在：其 mode/页数/受众/ops
+#      为冻结强约束，补齐缺省字段后写 /app/work/slide-workorder.json）
 python /skills/weekly-skill/scripts/validate_workorder.py \
     --workorder /app/work/slide-workorder.json --out /app/work/validation.json
+# 2b. 对施工单用到的图选择性渲染（完整标签；可多次调用，合并写回）
+python /skills/weekly-skill/scripts/pdf_figures.py \
+    --pdf /input/paper.pdf --outdir /app/work/figs \
+    --index /app/work/figure_index.json --only "Figure 3"
 # 3. 构建（模板继承，母版零改动）
 python /skills/weekly-skill/scripts/build_deck.py \
     --workorder /app/work/slide-workorder.json --template /input/target-template.pptx \
@@ -50,6 +57,10 @@ python /skills/weekly-skill/scripts/check_render.py \
     --pptx /app/output/presentation.pptx --pdf /app/output/presentation.pdf \
     --content-map /app/output/content_map.json \
     --out /app/output/render_check.json
+# 4b. （edit 模式）逐页 diff：ops 未指定页必须全部 unchanged
+python /skills/weekly-skill/scripts/diff_decks.py \
+    --before /app/work/before_snapshot.pptx \
+    --after /app/output/presentation.pptx --out /app/output/deck_diff.json
 # 5. 组装 result.json（output_contract 全字段）
 python /skills/weekly-skill/scripts/build_result.py \
     --case /input/case.json --pptx /app/output/presentation.pptx \
