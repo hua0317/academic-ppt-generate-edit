@@ -18,10 +18,16 @@ description: >
 ## 一分钟快速开始（关键路径——必做，顺序不可换）
 
 模型预算只花在两处：**写施工单**、**按摘要修施工单**。其余全部确定性
-环节收敛为一条编排器命令（scripts/run_pipeline.py 内部：体检→抽文本→
-图索引→校验→选择性渲染→构建→**即刻落 provisional result.json**→
-证据核验→导出→渲染检查→edit 逐页 diff→终版 result.json，逐步降级、
-幂等可重跑）。
+环节收敛为一条编排器命令（scripts/run_pipeline.py 内部 14 步：体检→
+抽文本→图索引→**渲染用图→绑定 png/图注**→校验→构建→**视觉代理核验**
+→provisional result.json 先存盘→证据核验→导出→渲染检查→edit 逐页
+diff→终版 result.json；逐步降级、幂等可重跑）。
+
+**页面质量本地闸门（v1.8 新增，必需）**：run_pipeline 在构建后立即跑
+visual_probe.py（无需渲染器的几何/字号判据：元素出界、文字墨迹重叠、
+字号可读性、标题在位、图片压正文），硬缺陷会写入 exceptions 并把
+status 压到 partial。出稿默认有问题——本机看不到成品不等于不能发现
+视觉缺陷；改页面（图注、多列图、字号）前后都要跑它。
 
 ```bash
 cat /input/case.json                 # case_id、mode、slide_count、audience、output_contract
@@ -170,7 +176,14 @@ artifacts/slide-workorder.json、target-template.pptx、starting-deck.pptx
    （0.847 不得写成 0.85）；数字仅在图面/表格中、文本层查不到时降为
    warning（number_only_verifiable_visually）并列入 uncertainty，不静默放过；
    V4 图注一致性核验（页面 figures[].caption 必须与 figure_index 同编号
-   caption_text 一致，防图 3 图注配到图 4 裁图）。
+   caption_text 一致，防图 3 图注配到图 4 裁图）；小型大写字母/行尾断词
+   造成的排版差异按 hyphen_spacing_normalized 匹配（数字与字母仍须按序，
+   防编造能力不变）。
+   **双栏论文引用纪律**：pdftotext 朴素输出会把左栏句尾与右栏句头拼成
+   假连续文本。quote 必须取自 pdf_text.py 栏序文本中的连续句；编排器会
+   自动比对两份文本，只在朴素文本命中的 quote 标
+   quote_across_columns_suspect warning（真实论文实测：该漏洞会让跨栏拼接
+   句通过逐字核验，属正确性缺陷而非风格问题）。
 2. render_export.py：office-renderer（soffice）headless 导出 PDF；
    pdftoppm 生成 PNG 预览。渲染器缺失/超时/失败**不伪造导出件**——留
    editable_source 交付 partial 并写异常。
