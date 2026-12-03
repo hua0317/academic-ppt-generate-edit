@@ -14,11 +14,13 @@
 | scripts/pptx_inspect.py | 模板/起始稿体检 → inspect_report.json |
 | scripts/validate_workorder.py | 施工单结构与约束校验（S1–S8） |
 | scripts/pdf_figures.py | 论文图注定位 + 墨迹带裁取原图 → figure_index.json |
+| scripts/pdf_text.py | 栏序文本导出（识别双栏跨栏拼接假引用，供核验参考） |
 | scripts/run_pipeline.py | **编排器：一条命令跑完全部确定性环节**（预算友好，provisional result 先存盘） |
-| scripts/build_deck.py | generate/edit 双模式构建演示稿（图注上版、溢出自动缩排） |
+| scripts/build_deck.py | generate/edit 双模式构建演示稿（图注上版、多图分列；字号继承模板不自动缩排） |
 | scripts/verify_evidence.py | 证据映射逐字核验（quote 子串 + 数字不取整 + 图面数字 warning） |
 | scripts/render_export.py | office-renderer 导出 PDF + pdftoppm PNG 预览 |
 | scripts/check_render.py | 渲染机械核验 R1–R4（页数/字体嵌入/边界/图片在位） |
+| scripts/visual_probe.py | 无渲染器视觉核验 V1–V5（出界/墨迹重叠/字号/标题在位/图压文字）+ 版面示意图 |
 | scripts/diff_decks.py | 两份 pptx 逐页 diff（文本/图片），edit 版本留痕 |
 | scripts/build_result.py | 组装 result.json（output_contract 全字段 + 诚实 status） |
 | scripts/make_bare_template.py | 模板缺失降级：最小合规模板生成 |
@@ -59,6 +61,19 @@
 
 ## 版本
 
+- v1.8（2026-12-04）：回退 v1.7 两项页面伤害并按实测修复——
+  ① 图注 10pt 与正文占位符盒重叠（无渲染器视觉核验证实 4 个硬缺陷，
+  为 v1.7 掉分主因）→ 改 12pt、挂在图下方、按宽度两行截断；
+  ② 文本溢出自动缩排 → 撤销，字号一律继承模板（溢出只报告，由施工单
+  缩短文字解决）；③ 多图共用同一 slot 互相重叠 → 等宽分列 + 列内居中；
+  ④ 编排器把校验排在渲染之前导致 S6 必挂、交付缺图 → 改为
+  渲染→绑定 png/图注（绝对路径，原单留 .pre-bind.json）→校验；
+  ⑤ 新增 scripts/visual_probe.py（V1–V5 无渲染器视觉核验 + 版面示意图，
+  接入编排器为 result.json C8）；⑥ 新增 scripts/pdf_text.py 栏序文本 +
+  verify_evidence 跨栏拼接嫌疑标注（真实双栏论文实测抓出 3 条把左栏句尾
+  与右栏句头当原文的假引用）；⑦ norm 补行尾断词折叠、quote 匹配分级
+  （exact / hyphen_spacing_normalized）。自测 40/40（含出界、8pt 字号、
+  跨栏拼接三类负向用例）。
 - v1.7（2026-12-03）：**预算友好架构**——新增 scripts/run_pipeline.py
   编排器，确定性环节收敛为一条命令（模型预算只花在施工单撰写与修正）；
   构建后即刻落 provisional result.json（落实契约 early partial save，
