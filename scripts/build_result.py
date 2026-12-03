@@ -46,6 +46,8 @@ def main():
     ap.add_argument("--changes", default=None, help="changes.md 路径")
     ap.add_argument("--run-log", default=None, help="run_log.md 路径")
     ap.add_argument("--deck-diff", default=None, help="deck_diff.json 路径")
+    ap.add_argument("--visual-probe", dest="visual_probe", default=None,
+                    help="visual_probe.json 路径")
     ap.add_argument("--extra-exceptions", default="[]")
     ap.add_argument("--status", default=None,
                     help="显式指定；缺省时按核验结果推导")
@@ -62,6 +64,7 @@ def main():
     br = load_json(args.build_report, {}) or {}
     rc = load_json(args.render_check, {}) or {}
     rr = load_json(args.render_report, {}) or {}
+    vp = load_json(args.visual_probe, {}) or {}
 
     compliance = []
     def add(cid, desc, ok, detail=""):
@@ -90,6 +93,13 @@ def main():
                      if w.get("type") == "text_overflow_estimate"]
     add("C7", "文本溢出估算无告警", not overflow_warn,
         "%d pages estimated overflow" % len(overflow_warn))
+    # C8：页面视觉代理核验（无需渲染器；出界/墨迹重叠/字号/标题在位）。
+    # 渲染前即可判定，是评审目检的第一道本地闸门。
+    if vp:
+        vps = vp.get("summary", {})
+        add("C8", "页面视觉核验（无渲染器代理判据）", vps.get("pass", False),
+            "hard=%s warnings=%s" % (vps.get("hard_issues"),
+                                     vps.get("warnings")))
 
     exceptions = []
     for src_report in (br, rr):
@@ -153,6 +163,7 @@ def main():
         },
         "run_log": {"path": args.run_log if run_log_md else None,
                     "content": run_log_md},
+        "visual_probe": args.visual_probe if vp else None,
         "time_records": br.get("time_records", {}),
         "render_report": args.render_check,
         "output_contract_satisfied": {
