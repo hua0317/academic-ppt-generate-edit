@@ -14,7 +14,8 @@
 | scripts/pptx_inspect.py | 模板/起始稿体检 → inspect_report.json |
 | scripts/validate_workorder.py | 施工单结构与约束校验（S1–S8） |
 | scripts/pdf_figures.py | 论文图注定位 + 墨迹带裁取原图 → figure_index.json |
-| scripts/build_deck.py | generate/edit 双模式构建演示稿 |
+| scripts/run_pipeline.py | **编排器：一条命令跑完全部确定性环节**（预算友好，provisional result 先存盘） |
+| scripts/build_deck.py | generate/edit 双模式构建演示稿（图注上版、溢出自动缩排） |
 | scripts/verify_evidence.py | 证据映射逐字核验（quote 子串 + 数字不取整 + 图面数字 warning） |
 | scripts/render_export.py | office-renderer 导出 PDF + pdftoppm PNG 预览 |
 | scripts/check_render.py | 渲染机械核验 R1–R4（页数/字体嵌入/边界/图片在位） |
@@ -58,6 +59,13 @@
 
 ## 版本
 
+- v1.7（2026-12-03）：**预算友好架构**——新增 scripts/run_pipeline.py
+  编排器，确定性环节收敛为一条命令（模型预算只花在施工单撰写与修正）；
+  构建后即刻落 provisional result.json（落实契约 early partial save，
+  超时不再整案崩盘）；SKILL.md 关键路径压成 读契约→写施工单→一条命令
+  →按摘要修单重跑 四步；图注 10pt 灰字上版（与 V4 核验同源）；
+  文本溢出自动缩排（面积比开方缩字号，下限 11/12pt）；修复多图页
+  make_picture 引用陈旧 png 路径的潜伏 bug。自测 35/35。
 - v1.6（2026-12-03）：工具路径环境变量覆盖（PDFTOTEXT/PDFTOPPM/
   PDFINFO/PDFFONTS/PDFIMAGES/PLAYGROUND_OFFICE_BIN，对接 resources.yaml
   钉住路径，OSError 优雅降级）；扫描件退出码 4（no_text_layer）与
