@@ -22,7 +22,7 @@
 | scripts/build_result.py | 组装 result.json（output_contract 全字段 + 诚实 status） |
 | scripts/make_bare_template.py | 模板缺失降级：最小合规模板生成 |
 | references/*.md | 契约与规程（页级规划、证据映射、模板纪律、异常目录、编辑清单与版本协议、内容改写、增益测量、评估设计） |
-| examples/ | 最小示例、demo 施工单（合成）、页级金标准格式、A/B 对照示例（baseline 侧合成标注）、真实双栏论文抽取记录、夹具生成器、端到端自测 |
+| examples/ | 最小示例、demo 施工单（合成）、页级金标准格式、页面骨架库、A/B 对照示例（baseline 侧合成标注）、真实双栏论文抽取记录、夹具生成器、端到端自测 |
 
 ## 依赖与安装
 
@@ -58,6 +58,15 @@
 
 ## 版本
 
+- v1.6（2026-12-03）：工具路径环境变量覆盖（PDFTOTEXT/PDFTOPPM/
+  PDFINFO/PDFFONTS/PDFIMAGES/PLAYGROUND_OFFICE_BIN，对接 resources.yaml
+  钉住路径，OSError 优雅降级）；扫描件退出码 4（no_text_layer）与
+  损坏 PDF 退出码 5（paper_unreadable）+ OCR 降级路径；图表两段式
+  流程（--index-only 纯文本索引 + --only 完整标签选择性渲染合并写回，
+  未渲染条目标 rendered=false）；zip 条目时间戳固定 1980 纪元
+  （同输入重建字节级一致）；页面骨架库（examples/page-skeletons.json
+  8 种角色骨架 + references/page-skeletons.md）；run_log.md 命令级
+  运行日志约定并入 result.json；自测 31/31。
 - v1.5（2026-12-03）：新增 scripts/diff_decks.py（两份 pptx 逐页文本/
   图片 diff，edit 交付核对：ops 未指定页必须 unchanged）；版本协议
   （轮次快照 + 每轮 diff，editing-checklist）；references/
