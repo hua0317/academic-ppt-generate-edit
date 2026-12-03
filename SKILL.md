@@ -15,65 +15,34 @@ description: >
 模板中打开、放映、继续编辑；同时每一页的主张、数字、图表、图注都能回指论文
 的图、表、章节或数据，且未被改写。排版与导出是手段，证据闭环才是目的。
 
-## 一分钟快速开始
+## 一分钟快速开始（关键路径——必做，顺序不可换）
+
+模型预算只花在两处：**写施工单**、**按摘要修施工单**。其余全部确定性
+环节收敛为一条编排器命令（scripts/run_pipeline.py 内部：体检→抽文本→
+图索引→校验→选择性渲染→构建→**即刻落 provisional result.json**→
+证据核验→导出→渲染检查→edit 逐页 diff→终版 result.json，逐步降级、
+幂等可重跑）。
 
 ```bash
 cat /input/case.json                 # case_id、mode、slide_count、audience、output_contract
 cat /input/task.md                   # 任务要求、证据范围、完成标准
 ls -R /input /input/artifacts 2>/dev/null
-find / -maxdepth 4 -name resources.yaml 2>/dev/null   # 钉住的工具路径
+find / -maxdepth 4 -name resources.yaml 2>/dev/null   # 钉住工具路径→导出 env（见第 2 步）
 mkdir -p /app/work /app/output
-# 0. 模板与起始稿体检（槽位、主题字体、已有页）——生成页级施工单的事实依据
-python /skills/weekly-skill/scripts/pptx_inspect.py \
-    --template /input/target-template.pptx --deck /input/starting-deck.pptx \
-    --out /app/work/inspect_report.json
-# 1. 论文文本与图表索引就位（两段式：先文本索引，施工单定稿后再渲染用图）
-pdftotext -layout /input/paper.pdf /app/work/paper.txt   # 文件名以实际为准
-python /skills/weekly-skill/scripts/pdf_figures.py \
-    --pdf /input/paper.pdf --outdir /app/work/figs \
-    --index /app/work/figure_index.json --index-only
-# 2. 写页级施工单并校验（模式、页数、密度、证据映射、备注全在此强制）
-#    （若 /input/artifacts/slide-workorder.json 存在：其 mode/页数/受众/ops
-#      为冻结强约束，补齐缺省字段后写 /app/work/slide-workorder.json）
-python /skills/weekly-skill/scripts/validate_workorder.py \
-    --workorder /app/work/slide-workorder.json --out /app/work/validation.json
-# 2b. 对施工单用到的图选择性渲染（完整标签；可多次调用，合并写回）
-python /skills/weekly-skill/scripts/pdf_figures.py \
-    --pdf /input/paper.pdf --outdir /app/work/figs \
-    --index /app/work/figure_index.json --only "Figure 3"
-# 3. 构建（模板继承，母版零改动）
-python /skills/weekly-skill/scripts/build_deck.py \
-    --workorder /app/work/slide-workorder.json --template /input/target-template.pptx \
-    --workdir /app/work --out /app/output/presentation.pptx \
-    --report /app/output/build_report.json --content-map /app/output/content_map.json
-# 4. 证据逐字核验 + 导出 + 渲染检查
-python /skills/weekly-skill/scripts/verify_evidence.py \
-    --source-text /app/work/paper.txt --content-map /app/output/content_map.json \
-    --figure-index /app/work/figure_index.json \
-    --out /app/output/verify_report.json
-python /skills/weekly-skill/scripts/render_export.py \
-    --pptx /app/output/presentation.pptx --outdir /app/output
-python /skills/weekly-skill/scripts/check_render.py \
-    --pptx /app/output/presentation.pptx --pdf /app/output/presentation.pdf \
-    --content-map /app/output/content_map.json \
-    --out /app/output/render_check.json
-# 4b. （edit 模式）逐页 diff：ops 未指定页必须全部 unchanged
-python /skills/weekly-skill/scripts/diff_decks.py \
-    --before /app/work/before_snapshot.pptx \
-    --after /app/output/presentation.pptx --out /app/output/deck_diff.json
-# 5. 组装 result.json（output_contract 全字段）
-python /skills/weekly-skill/scripts/build_result.py \
-    --case /input/case.json --pptx /app/output/presentation.pptx \
-    --pdf /app/output/presentation.pdf --content-map /app/output/content_map.json \
-    --workorder-validation /app/work/validation.json \
-    --evidence-report /app/output/verify_report.json \
-    --build-report /app/output/build_report.json \
-    --render-check /app/output/render_check.json \
-    --run-log /app/output/run_log.md \
-    --deck-diff /app/output/deck_diff.json \
-    --out /app/output/result.json
+# A. 写页级施工单 /app/work/slide-workorder.json（唯一需要判断的产物；
+#    组织方 /input/artifacts/slide-workorder.json 存在时其为冻结任务书）
+# B. 一条命令跑完全部确定性环节（edit 模式加 --deck /input/starting-deck.pptx）
+python /skills/weekly-skill/scripts/run_pipeline.py \
+    --case /input/case.json --workorder /app/work/slide-workorder.json \
+    --paper /input/paper.pdf --template /input/target-template.pptx \
+    --workdir /app/work --outdir /app/output
+# C. 退出码 2 = 施工单校验失败：读 output_summary.json 的 errors 修正后整体
+#    重跑 B（幂等）；退出码 0 = 交付完成（读 output_summary.json 的 status）
 # 若技能未装在默认路径：find / -name pptx_kit.py -path '*scripts*' 2>/dev/null
 ```
+
+逐脚本手工路径（编排器内部环节的单独调用方式、参数与降级细节）见
+第 2–6 步与各脚本 docstring；仅当编排器某环节需要单独重跑时使用。
 
 ## 硬性原则（违反任一条即视为失败）
 
@@ -102,6 +71,10 @@ python /skills/weekly-skill/scripts/build_result.py \
 
 ## 标准流程与预算（共 900 秒 / 64 请求，按秒分配）
 
+编排器模式下第 2、4、5、6 步由 run_pipeline.py 一条命令完成
+（典型墙钟 <60 秒，视渲染页数），模型请求只耗在第 1、3 步；
+下表是编排器内部环节的预算上限（也是手工逐脚本路径的预算分配）：
+
 | 步骤 | 上限 | 要点 |
 |-|-|-|
 | 1 读契约 | 60s | case.json + task.md 一次读完，提取 output_contract 全部字段名 |
@@ -112,7 +85,8 @@ python /skills/weekly-skill/scripts/build_result.py \
 | 6 交付 | 90s | result.json + plan.json + changes.md + 证据文件就位 |
 
 任一步超时即压缩后续步骤；剩 120s 时停止新改动，只整理并落盘当前成果，
-把未完成的项如实写入 exceptions。
+把未完成的项如实写入 exceptions。编排器在构建完成后即刻落 provisional
+result.json（status=partial），即使后续环节超时也已有可交付件。
 
 ### 第 1 步 读契约（≤60 秒）
 
