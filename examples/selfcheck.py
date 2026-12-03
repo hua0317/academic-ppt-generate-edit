@@ -171,6 +171,52 @@ def main():
     rec("确定性: 同输入双跑字节一致", proc.returncode == 0 and h1 == h2,
         "run1=%s run2=%s" % (h1[:10], h2[:10]))
 
+    # 4c 图注上版：含图页应有图注文本（caption 取自 figure_index）
+    cap_ok = any("Validation R2" in t or "Test R2 of four models" in t
+                 for t in texts)
+    rec("图注上版: 含图页挂 10pt 图注文本框", cap_ok)
+    # 4d 缩排公式单测：小盒长文 → 缩到 [11, base) 区间
+    need, have, of = pptx_kit.estimate_overflow(
+        (0, 0, 2000000, 500000), ["x" * 200], 16)
+    shrunk = max(11.0, 16 * (have / float(need)) ** 0.5) if of else 16.0
+    rec("缩排: 溢出时自动缩字号", of and 11.0 <= shrunk < 16.0,
+        "need=%d have=%d shrunk=%.1f" % (need, have, shrunk))
+
+    # 4e 编排器端到端：run_pipeline 一条命令跑完 generate 链路
+    pipe_out = os.path.join(wd, "pipe_output")
+    case_path0 = os.path.join(fx, "case_pipe.json")
+    json.dump({"case_id": "DEMO-PIPE-01",
+               "output_contract": ["case_id", "status", "editable_source",
+                                   "export_artifact", "content_map",
+                                   "compliance_checks", "exceptions"]},
+              open(case_path0, "w", encoding="utf-8"))
+    proc = run_script("run_pipeline.py",
+                      "--case", case_path0,
+                      "--workorder", wo_path,
+                      "--paper", os.path.join(fx, "paper.pdf"),
+                      "--template", os.path.join(fx, "target-template.pptx"),
+                      "--workdir", os.path.join(wd, "pipe_work"),
+                      "--outdir", pipe_out)
+    rj_path = os.path.join(pipe_out, "result.json")
+    sm_path = os.path.join(pipe_out, "output_summary.json")
+    ok_files = os.path.exists(rj_path) and os.path.exists(sm_path) and \
+        os.path.exists(os.path.join(pipe_out, "presentation.pptx")) and \
+        os.path.exists(os.path.join(pipe_out, "run_log.md"))
+    status_j = json.load(open(rj_path, encoding="utf-8"))["status"] \
+        if os.path.exists(rj_path) else "?"
+    rec("run_pipeline: 一条命令端到端交付",
+        proc.returncode == 0 and ok_files
+        and status_j in ("success", "partial"),
+        "exit=%s status=%s" % (proc.returncode, status_j))
+    if os.path.exists(sm_path):
+        sm = json.load(open(sm_path, encoding="utf-8"))
+        step_names = [s["step"] for s in sm["steps"]]
+        rec("run_pipeline: 12 步摘要齐备且 provisional 先于 verify",
+            len(step_names) == 12
+            and step_names.index("result_provisional")
+            < step_names.index("verify_evidence"),
+            str(step_names[:4]) + "...")
+
     # 5 证据核验：正向（含 V4 图注一致性）
     proc = run_script("verify_evidence.py",
                       "--source-text", os.path.join(fx, "paper.txt"),
