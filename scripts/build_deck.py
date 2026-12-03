@@ -89,26 +89,37 @@ def build_generate(pkg, wo, report, cmap):
         title_ph = "ctrTitle" if "ctrTitle" in title_types else "title"
         title_box = slot_box(lph, title_ph, None)
         if s.get("title"):
-            shapes.append(pptx_kit.make_text_placeholder(
-                0, "Title", title_ph, None, [s["title"]]))
+            title_sz = BASE_FONT_PT["title"]
             if title_box:
                 need, have, of = pptx_kit.estimate_overflow(
                     title_box, [s["title"]], BASE_FONT_PT["title"])
                 if of:
                     overflow.append({"slot": "title",
                                      "need_emu": need, "have_emu": have})
+                    # 溢出自动缩排：按面积比开方缩字号（不低于 12pt）
+                    title_sz = max(12.0, BASE_FONT_PT["title"]
+                                   * (have / float(need)) ** 0.5)
+                    overflow[-1]["auto_shrink_to_pt"] = round(title_sz, 1)
+            shapes.append(pptx_kit.make_text_placeholder(
+                0, "Title", title_ph, None,
+                [{"text": s["title"], "sz": title_sz}]))
         body_box = None
         if s.get("bullets"):
             body_box = slot_box(lph, "body", 1) or slot_box(lph, "body", None)
-            paras = [{"text": b, "lvl": 0} for b in s["bullets"]]
-            shapes.append(pptx_kit.make_text_placeholder(
-                0, "Content Placeholder", "body", 1, paras))
+            body_sz = BASE_FONT_PT["body"]
             if body_box:
                 need, have, of = pptx_kit.estimate_overflow(
                     body_box, s["bullets"], BASE_FONT_PT["body"])
                 if of:
                     overflow.append({"slot": "body",
                                      "need_emu": need, "have_emu": have})
+                    body_sz = max(11.0, BASE_FONT_PT["body"]
+                                  * (have / float(need)) ** 0.5)
+                    overflow[-1]["auto_shrink_to_pt"] = round(body_sz, 1)
+            paras = [{"text": b, "lvl": 0, "sz": body_sz}
+                     for b in s["bullets"]]
+            shapes.append(pptx_kit.make_text_placeholder(
+                0, "Content Placeholder", "body", 1, paras))
         # 图片：figures[].slot = "content"（占 body 下半区）或 "full"
         fig_media = []
         for fg in s.get("figures", []):
@@ -128,7 +139,9 @@ def build_generate(pkg, wo, report, cmap):
             fig_media.append((media, box, fg))
         spart = pptx_kit.append_slide(pkg, lo["part"], shapes,
                                       slide_name=s.get("title", "")[:40])
-        # 图片挂到该页（先占位 rid，再 attach）
+        # 图片挂到该页（先占位 rid，再 attach）；图下挂 10pt 灰字图注——
+        # 评审目检成品时"图注与图对应"直接可见（图注取自 caption_text，
+        # 即 V4 一致性核验的同一来源）
         for media, box, fg in fig_media:
             srels_name = spart.replace("slides/", "slides/_rels/") + ".rels"
             srels = pptx_kit.ET.fromstring(pkg.parts[srels_name])
@@ -139,8 +152,20 @@ def build_generate(pkg, wo, report, cmap):
             root = pkg.read_xml(spart)
             tree = root.find(pptx_kit.qn("p:cSld")).find(pptx_kit.qn("p:spTree"))
             pic = pptx_kit.make_picture(0, fg.get("ref", "figure"), rid,
-                                        png, box)
+                                        fg["png"], box)
             tree.append(pic)
+            cap = (fg.get("caption") or "").strip()
+            if cap:
+                slide_w, slide_h = pkg.slide_size()
+                cap_y = box[1] + box[3] + 40000
+                cap_h = 260000
+                if cap_y + cap_h > int(slide_h * 0.97):
+                    cap_y = box[1] - cap_h - 20000  # 下方放不下则挂图上方
+                captext = cap if len(cap) <= 140 else cap[:137] + "..."
+                tree.append(pptx_kit.make_textbox(
+                    0, "Caption " + fg.get("ref", "figure"),
+                    [{"text": captext, "sz": 10, "color": "595959"}],
+                    (box[0], cap_y, box[2], cap_h)))
             pkg.write_xml(spart, root)
         if s.get("notes"):
             pptx_kit.add_notes_slide(pkg, spart, [s["notes"]])
