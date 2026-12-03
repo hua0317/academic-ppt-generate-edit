@@ -14,7 +14,7 @@ content_map、compliance_checks、exceptions。
 | editable_source | 可编辑演示文件路径（/app/output/presentation.pptx），必须为真实 OOXML 包 |
 | export_artifact | 导出 PDF 路径；导出失败为 null 且 status 不得为 success |
 | content_map | 页级证据映射文件路径（content_map.json） |
-| compliance_checks | 机读核验清单 [{id, desc, pass, detail}] |
+| compliance_checks | 机读核验清单 [{id, desc, pass, detail}]。本 Skill 固定产出 C1–C8：C1 施工单校验、C2 证据逐字核验、C3 构建无错、C4 母版零改动、C5 导出页数一致、C6 字体嵌入与文字边界、C7 溢出估算无告警、C8 无渲染器视觉核验（visual_probe V1–V5） |
 | exceptions | 异常清单 [{type, detail, handling}]；无异常为 [] |
 
 ## 推荐超集字段（契约允许）
