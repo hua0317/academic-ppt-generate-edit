@@ -20,8 +20,8 @@
 | scripts/check_render.py | 渲染机械核验 R1–R4（页数/字体嵌入/边界/图片在位） |
 | scripts/build_result.py | 组装 result.json（output_contract 全字段 + 诚实 status） |
 | scripts/make_bare_template.py | 模板缺失降级：最小合规模板生成 |
-| references/*.md | 契约与规程（页级规划、证据映射、模板纪律、异常目录、编辑清单、增益测量） |
-| examples/ | 最小示例、demo 施工单（合成）、页级金标准格式、A/B 对照示例（baseline 侧合成标注）、夹具生成器、端到端自测 |
+| references/*.md | 契约与规程（页级规划、证据映射、模板纪律、异常目录、编辑清单、增益测量、评估设计） |
+| examples/ | 最小示例、demo 施工单（合成）、页级金标准格式、A/B 对照示例（baseline 侧合成标注）、真实双栏论文抽取记录、夹具生成器、端到端自测 |
 
 ## 依赖与安装
 
@@ -57,6 +57,20 @@
 
 ## 版本
 
+- v1.4（2026-12-03）：题注续行规则改"同字号+齐题注左缘"（修复
+  NeurIPS 宽页边距版式多行题注截断）；高度 <3% 页面的墨迹带不参与
+  判向；real-paper-demo 扩为双论文（S2ORC 双栏 12/12 + Transformer
+  单栏 9/9，题注定位/方向/横向范围逐项目检全部正确）。
+- v1.3（2026-12-03）：双向墨迹探测判定图/题注相对方向（fig_score +
+  词密度双判据）；中缝空段数据驱动切分（双栏对象切到题注侧、通栏
+  对象保留全宽）；新增 references/evaluation-design.md（创新边界与
+  失效模式档案）与 examples/real-paper-demo（真实双栏论文 S2ORC
+  12/12 题注逐项目检记录）；failure-catalog 增补双栏与 locale 条目。
+- v1.2（2026-12-03）：双栏论文适配——行聚合按水平大间距切段（修复
+  行首图注标签被邻栏吞并）；题注标签强制分隔符规则（排除段首引用
+  假阳性）；同编号去重；verify_evidence 新增 V4 图注一致性核验
+  （caption_mismatch 判 fail）；全部子进程改字节捕获 UTF-8 解码
+  （修复 GBK locale 崩溃）。
 - v1.1（2026-12-02）：按评分维度补强——新增增益测量规程
   （references/gain-measurement.md）、A/B 对照示例（baseline 侧合成标注）、
   页级金标准格式说明；修复 delete_slides 未清理 notesSlide content-type
