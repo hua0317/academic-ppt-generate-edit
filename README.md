@@ -18,9 +18,10 @@
 | scripts/verify_evidence.py | 证据映射逐字核验（quote 子串 + 数字不取整 + 图面数字 warning） |
 | scripts/render_export.py | office-renderer 导出 PDF + pdftoppm PNG 预览 |
 | scripts/check_render.py | 渲染机械核验 R1–R4（页数/字体嵌入/边界/图片在位） |
+| scripts/diff_decks.py | 两份 pptx 逐页 diff（文本/图片），edit 版本留痕 |
 | scripts/build_result.py | 组装 result.json（output_contract 全字段 + 诚实 status） |
 | scripts/make_bare_template.py | 模板缺失降级：最小合规模板生成 |
-| references/*.md | 契约与规程（页级规划、证据映射、模板纪律、异常目录、编辑清单、增益测量、评估设计） |
+| references/*.md | 契约与规程（页级规划、证据映射、模板纪律、异常目录、编辑清单与版本协议、内容改写、增益测量、评估设计） |
 | examples/ | 最小示例、demo 施工单（合成）、页级金标准格式、A/B 对照示例（baseline 侧合成标注）、真实双栏论文抽取记录、夹具生成器、端到端自测 |
 
 ## 依赖与安装
@@ -57,6 +58,13 @@
 
 ## 版本
 
+- v1.5（2026-12-03）：新增 scripts/diff_decks.py（两份 pptx 逐页文本/
+  图片 diff，edit 交付核对：ops 未指定页必须 unchanged）；版本协议
+  （轮次快照 + 每轮 diff，editing-checklist）；references/
+  content-adaptation.md（换受众/换语言/压缩扩写，术语数字锁定）；
+  组织方 slide-workorder.json 优先读取规则（mode/slide_count/audience/
+  ops 为冻结强约束）；自测新增确定性（同输入双跑字节一致）与
+  diff 对应性核验（27/27）；GITHUB_URL.txt 第二行显式指定 SKILL.md。
 - v1.4（2026-12-03）：题注续行规则改"同字号+齐题注左缘"（修复
   NeurIPS 宽页边距版式多行题注截断）；高度 <3% 页面的墨迹带不参与
   判向；real-paper-demo 扩为双论文（S2ORC 双栏 12/12 + Transformer
