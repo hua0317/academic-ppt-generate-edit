@@ -44,6 +44,8 @@ def main():
     ap.add_argument("--render-report", default=None)
     ap.add_argument("--plan", default=None, help="plan.json 路径")
     ap.add_argument("--changes", default=None, help="changes.md 路径")
+    ap.add_argument("--run-log", default=None, help="run_log.md 路径")
+    ap.add_argument("--deck-diff", default=None, help="deck_diff.json 路径")
     ap.add_argument("--extra-exceptions", default="[]")
     ap.add_argument("--status", default=None,
                     help="显式指定；缺省时按核验结果推导")
@@ -112,6 +114,11 @@ def main():
     if args.changes and os.path.exists(args.changes):
         with open(args.changes, encoding="utf-8") as fh:
             changes_md = fh.read()
+    run_log_md = None
+    if args.run_log and os.path.exists(args.run_log):
+        with open(args.run_log, encoding="utf-8") as fh:
+            run_log_md = fh.read()
+    deck_diff = load_json(args.deck_diff, None)
 
     result = {
         "case_id": case_id,
@@ -141,7 +148,11 @@ def main():
             "generated_at": datetime.datetime.utcnow().isoformat() + "Z",
             "edit_changes": br.get("edit_changes", []),
             "changes_md": changes_md,
+            "deck_diff": args.deck_diff if deck_diff else None,
+            "deck_diff_summary": (deck_diff or {}).get("summary"),
         },
+        "run_log": {"path": args.run_log if run_log_md else None,
+                    "content": run_log_md},
         "time_records": br.get("time_records", {}),
         "render_report": args.render_check,
         "output_contract_satisfied": {
