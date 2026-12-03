@@ -9,6 +9,13 @@
 | 图为位图无法取数 | caption 定位正常但无法提取表格数据 | 只引用原图不取数重绘；数字若文本层查不到按 warning 列入 uncertainty |
 | 图注定位失败 | FIG_LABEL_RE 无匹配 | 尝试 "Fig."/"表" 变体；仍无则 exceptions 记 caption_not_found，引用整页渲染并标不确定性 |
 | 裁区异常 | 墨迹带 <4% 或 >85% 页面积 | 保留启发式裁区，uncertainty 记录，图仍可用 |
+| 双栏：行首图注标签被邻栏正文吞并 | find_captions 漏检某编号（真实双栏论文 v1.2 实测） | 行聚合按 >15pt 水平间距切段，标签段独立成行 |
+| 双栏：图方向判错（裁到正文） | 裁图含大段正文；词密度复核可发现 | 双向墨迹探测 + 词密度裁决；模糊项写 uncertainty 后交付 |
+| 双栏：裁图混入邻栏内容 | 带内中部存在 >=16px 无墨迹竖带且题注为栏宽 | 中缝数据驱动切分到题注侧；通栏对象（中缝有墨迹）保留全宽 |
+| 段首引用误作题注 | "Table 4. On average..." 进入 figure_index | 标签后强制 :/./： 或接大写词；同编号去重（冒号优先 + dup_note） |
+| 多行题注被截断 | 宽页边距版式（NeurIPS 82pt）续行被绝对阈值误杀 | 续行规则改"同字号+齐题注左缘"（v1.4 实测修复） |
+| 残留题注行误导图方向 | 题注下方小带词密度为 0 致判向反转 | 带高 <3% 页面不参与判向（v1.4） |
+| 子进程输出在非 UTF-8 locale 崩溃 | Windows GBK 控制台 UnicodeDecodeError | 字节捕获后 UTF-8 errors=replace 解码（全部脚本统一） |
 | 模板缺失 | /input 无 target-template.pptx | make_bare_template.py 生成最小模板；exceptions 记 template_missing |
 | 模板槽位不足 | 版式无 body 占位符 | 合并要点优先；必须时加自由 textbox（不改占位符样式），记录 exception |
 | 起始稿缺失（edit） | mode=edit 但无 starting-deck.pptx | 不虚构起始稿：改按 generate 从模板成稿，exceptions 记 starting_deck_missing，status=partial |
