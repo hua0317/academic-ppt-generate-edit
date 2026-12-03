@@ -337,10 +337,18 @@ def _tx_body(paragraphs, autofit=True):
         rPr = ET.SubElement(run, qn("a:rPr"))
         rPr.set("lang", para.get("lang", "zh-CN"))
         rPr.set("dirty", "0")
+        if para.get("sz"):  # 字号（pt），溢出自动缩排用
+            rPr.set("sz", str(int(round(para["sz"] * 100))))
+        if para.get("color"):  # 图注灰字等
+            fill = ET.SubElement(rPr, qn("a:solidFill"))
+            clr = ET.SubElement(fill, qn("a:srgbClr"))
+            clr.set("val", para["color"])
         t = ET.SubElement(run, qn("a:t"))
         t.text = para["text"]
         end = ET.SubElement(ap, qn("a:endParaRPr"))
         end.set("lang", para.get("lang", "zh-CN"))
+        if para.get("sz"):
+            end.set("sz", str(int(round(para["sz"] * 100))))
     return txBody
 
 
