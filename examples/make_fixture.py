@@ -79,6 +79,20 @@ def main():
         pdf.savefig(fig)
         plt.close(fig)
 
+    # 扫描件样式夹具：纯图片页 PDF（无文本层），验证 no_text_layer 退出码
+    scanned_path = os.path.join(args.outdir, "scanned.pdf")
+    with PdfPages(scanned_path) as pdf:
+        fig = plt.figure(figsize=(8, 6))
+        ax = fig.add_axes([0, 0, 1, 1])
+        ax.imshow([[i * j % 255 for i in range(200)]
+                   for j in range(150)], cmap="gray")
+        ax.axis("off")
+        pdf.savefig(fig)
+        plt.close(fig)
+    # 损坏 PDF 夹具
+    with open(os.path.join(args.outdir, "corrupt.pdf"), "wb") as fh:
+        fh.write(b"not a pdf at all " * 16)
+
     subprocess.run(["pdftotext", "-layout", pdf_path,
                     os.path.join(args.outdir, "paper.txt")], check=True)
     subprocess.run([sys.executable,
