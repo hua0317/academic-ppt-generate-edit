@@ -107,6 +107,7 @@ def main():
     render_check_out = os.path.join(args.outdir, "render_check.json")
     fig_index = os.path.join(args.workdir, "figure_index.json")
     paper_txt = os.path.join(args.workdir, "paper.txt")
+    col_txt = os.path.join(args.workdir, "paper_columns.txt")
     run_log = os.path.join(args.outdir, "run_log.md")
 
     log_lines = ["| 时间 | 命令 | 退出码 | 耗时秒 | 产物 |",
@@ -139,9 +140,15 @@ def main():
         exceptions.append({"type": "inspect_failed", "detail": st.detail})
     steps.append(st.finish()); note("pptx_inspect.py", st)
 
-    # 2 论文文本
+    col_txt = os.path.join(args.workdir, "paper_columns.txt")
+
+    # 2 论文文本（朴素 + 栏序两份：栏序文本供跨栏拼接嫌疑标注）
     st = Step("paper_text")
     if args.paper and os.path.exists(args.paper):
+        p = run_cmd([sys.executable, script("pdf_text.py"),
+                     "--pdf", args.paper, "--out", col_txt])
+        if p.returncode != 0:
+            col_txt = None
         try:
             p = run_cmd([tool("pdftotext"), "-layout", args.paper, paper_txt])
             st.exit_code = p.returncode
@@ -150,7 +157,9 @@ def main():
                 exceptions.append({"type": "paper_unreadable",
                                    "detail": p.stderr[:200]})
             else:
-                st.detail = "paper.txt %d bytes" % os.path.getsize(paper_txt)
+                st.detail = "paper.txt %d bytes%s" % (
+                    os.path.getsize(paper_txt),
+                    " + columns" if col_txt else "")
         except Exception as exc:
             st.status, st.detail = "failed", str(exc)[:150]
             exceptions.append({"type": "paper_unreadable",
@@ -160,7 +169,7 @@ def main():
         st.detail = "no paper pdf given"
         exceptions.append({"type": "paper_missing",
                            "detail": "--paper 未提供或不存在"})
-    steps.append(st.finish()); note("pdftotext -layout", st)
+    steps.append(st.finish()); note("pdf_text.py + pdftotext -layout", st)
 
     # 3 图注索引（纯文本层）
     st = Step("figure_index")
@@ -198,32 +207,22 @@ def main():
         st.status = "skipped"
     steps.append(st.finish()); note("pdf_figures.py --index-only", st)
 
-    # 4 施工单校验（不过线 → 退出 2，agent 修正后重跑）
-    st = Step("validate_workorder")
-    p = run_cmd([sys.executable, script("validate_workorder.py"),
-                 "--workorder", args.workorder, "--out", validation_out])
-    st.exit_code = p.returncode
-    st.detail = p.stdout.strip()[:150]
-    steps.append(st.finish()); note("validate_workorder.py", st)
-    if p.returncode != 0:
-        with open(run_log, "w", encoding="utf-8") as fh:
-            fh.write("\n".join(log_lines) + "\n")
-        summary = {"status": "workorder_invalid", "steps": steps,
-                   "errors": p.stdout.strip()[:500],
-                   "hint": "修正 workorder 后整体重跑本命令（幂等）"}
-        _dump_summary(args.outdir, summary)
-        print(json.dumps(summary, ensure_ascii=False)[:800])
-        sys.exit(2)
-
-    # 5 选择性渲染施工单用到的图（完整标签，合并写回）
+    # 4 选择性渲染施工单用到的图（完整标签，合并写回）。
+    #    必须在 validate 之前：S6 检查 figures[].png 存在，先校验会因
+    #    图未渲染而必挂（v1.7 回归教训：真实案例 figs 目录为空 →
+    #    validate exit 2 → 交付缺图）。渲染是确定性动作，失败不阻断
+    #    （降级为 exceptions），校验只在缺图时给出真实错误。
     st = Step("render_used_figures")
+    wo = {}
+    wo_orig = {}
     try:
         with open(args.workorder, encoding="utf-8") as fh:
             wo = json.load(fh)
+        wo_orig = json.loads(json.dumps(wo))
         refs = []
         for s in wo.get("slides", []):
             for fg in s.get("figures", []):
-                if fg.get("ref"):
+                if fg.get("ref") and fg["ref"] not in refs:
                     refs.append(fg["ref"])
         rendered, failed = 0, []
         for ref in refs:
@@ -243,7 +242,70 @@ def main():
                                "detail": "refs: %s" % ",".join(failed)})
     except Exception as exc:
         st.status, st.detail = "failed", str(exc)[:150]
-    steps.append(st.finish()); note("pdf_figures.py --only ×refs", st)
+    steps.append(st.finish()); note("pdf_figures.py --only xrefs", st)
+
+    # 4b 图路径与图注绑定：按 ref 从 figure_index 回填 png 与 caption_text
+    # 到施工单（原单备份 organizer copy 或 .pre-bind.json）。这是 S6 能过
+    # 的前提，也保证图注与图同源（V4 核验对象）。
+    st = Step("bind_figures")
+    try:
+        fi = json.load(open(fig_index, encoding="utf-8"))["figures"]
+        by_label = {f["label"]: f for f in fi}
+        bound, missing = 0, []
+        changed = False
+        for s in wo.get("slides", []):
+            for fg in s.get("figures", []):
+                e = by_label.get(fg.get("ref"))
+                # png 写绝对路径：S6 与 build_deck 都按施工单目录解析相对
+                # 路径，figure_index 里的相对路径会造成假缺失
+                if e and e.get("rendered") and e.get("png") and \
+                        os.path.exists(e["png"]):
+                    abspath = os.path.abspath(e["png"])
+                    if fg.get("png") != abspath:
+                        fg["png"] = abspath
+                        changed = True
+                    if fg.get("caption") != e.get("caption_text"):
+                        fg["caption"] = e.get("caption_text")
+                        changed = True
+                    bound += 1
+                else:
+                    missing.append(fg.get("ref"))
+        if changed:
+            bak = args.workorder + ".pre-bind.json"
+            if not os.path.exists(bak):
+                with open(bak, "w", encoding="utf-8") as fh:
+                    json.dump({"note": "施工单绑定图前的备份"}, fh)
+            # 备份真实内容
+            with open(bak, "w", encoding="utf-8") as fh:
+                json.dump(wo_orig, fh, ensure_ascii=False, indent=2)
+            with open(args.workorder, "w", encoding="utf-8") as fh:
+                json.dump(wo, fh, ensure_ascii=False, indent=2)
+        st.detail = "bound=%d missing=%s" % (bound, missing or "-")
+        if missing:
+            st.status = "degraded"
+            exceptions.append({"type": "figure_not_rendered",
+                               "detail": "refs missing: %s"
+                                         % ",".join(map(str, missing))})
+    except Exception as exc:
+        st.status, st.detail = "failed", str(exc)[:150]
+    steps.append(st.finish()); note("bind figures png/caption", st)
+
+    # 5 施工单校验（不过线 → 退出 2，agent 修正后重跑）
+    st = Step("validate_workorder")
+    p = run_cmd([sys.executable, script("validate_workorder.py"),
+                 "--workorder", args.workorder, "--out", validation_out])
+    st.exit_code = p.returncode
+    st.detail = p.stdout.strip()[:150]
+    steps.append(st.finish()); note("validate_workorder.py", st)
+    if p.returncode != 0:
+        with open(run_log, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(log_lines) + "\n")
+        summary = {"status": "workorder_invalid", "steps": steps,
+                   "errors": p.stdout.strip()[:500],
+                   "hint": "修正 workorder 后整体重跑本命令（幂等）"}
+        _dump_summary(args.outdir, summary)
+        print(json.dumps(summary, ensure_ascii=False)[:800])
+        sys.exit(2)
 
     # 6 构建
     st = Step("build_deck")
@@ -264,11 +326,29 @@ def main():
                            "detail": (p.stderr or p.stdout)[:200]})
     steps.append(st.finish()); note("build_deck.py", st)
 
+    # 6b 视觉代理核验（无需渲染器）：出界/墨迹重叠/字号/标题在位。
+    #     v1.7 教训：不跑本地视觉核验就改页面，评审目检直接掉档。
+    st = Step("visual_probe")
+    visual_out = os.path.join(args.outdir, "visual_probe.json")
+    if os.path.exists(pptx_out):
+        p = run_cmd([sys.executable, script("visual_probe.py"),
+                     "--pptx", pptx_out, "--out", visual_out,
+                     "--min-font", "14"])
+        st.exit_code = p.returncode
+        st.detail = p.stdout.strip()[:150]
+        if p.returncode != 0:
+            st.status = "degraded"
+            exceptions.append({"type": "visual_probe_issues",
+                               "detail": p.stdout.strip()[:200]})
+    else:
+        st.status = "skipped"
+    steps.append(st.finish()); note("visual_probe.py", st)
+
     # 7 provisional result.json（early partial save——先存盘再增强）
     st = Step("result_provisional")
     _assemble_result(args, case, pptx_out, pdf_out, cmap_out, validation_out,
                      None, build_report, None, exceptions, run_log, None,
-                     provisional=True)
+                     visual_out=None, provisional=True)
     st.detail = "result.json (provisional)"
     steps.append(st.finish()); note("build_result.py (provisional)", st)
 
@@ -280,6 +360,8 @@ def main():
                "--out", verify_out]
         if os.path.exists(fig_index):
             cmd += ["--figure-index", fig_index]
+        if col_txt and os.path.exists(col_txt):
+            cmd += ["--column-text", col_txt]
         p = run_cmd(cmd)
         st.exit_code = p.returncode
         st.detail = p.stdout.strip()[:150]
@@ -343,7 +425,9 @@ def main():
     st = Step("result_final")
     final = _assemble_result(args, case, pptx_out, pdf_out, cmap_out,
                              validation_out, verify_out, build_report,
-                             render_check_out, exceptions, run_log, diff_out)
+                             render_check_out, exceptions, run_log, diff_out,
+                             visual_out=os.path.join(args.outdir,
+                                                     "visual_probe.json"))
     st.detail = "status=%s" % final
     steps.append(st.finish()); note("build_result.py (final)", st)
 
@@ -360,7 +444,7 @@ def main():
 
 def _assemble_result(args, case, pptx_out, pdf_out, cmap_out, validation_out,
                      verify_out, build_report, render_check_out, exceptions,
-                     run_log, diff_out, provisional=False):
+                     run_log, diff_out, visual_out=None, provisional=False):
     cmd = [sys.executable, script("build_result.py"),
            "--case", args.case,
            "--workorder-validation", validation_out,
@@ -382,6 +466,8 @@ def _assemble_result(args, case, pptx_out, pdf_out, cmap_out, validation_out,
         cmd += ["--run-log", run_log]
     if diff_out and os.path.exists(diff_out):
         cmd += ["--deck-diff", diff_out]
+    if visual_out and os.path.exists(visual_out):
+        cmd += ["--visual-probe", visual_out]
     p = run_cmd(cmd)
     try:
         with open(os.path.join(args.outdir, "result.json"),
