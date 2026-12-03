@@ -14,6 +14,7 @@ edit 模式（快照 + 标题/正文替换 + 新页）→ result.json 组装。
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +41,9 @@ def run_script(name, *args, **kw):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workdir", default=None)
+    ap.add_argument("--log", default=None,
+                    help="把本次真实运行记录写到此路径（相对路径化，"
+                         "不含本机绝对路径与 shell 噪声）")
     args = ap.parse_args()
     wd = args.workdir or os.path.join(os.environ.get("TMPDIR", "/tmp"),
                                       "ppt-skill-check")
@@ -171,18 +175,72 @@ def main():
     rec("确定性: 同输入双跑字节一致", proc.returncode == 0 and h1 == h2,
         "run1=%s run2=%s" % (h1[:10], h2[:10]))
 
-    # 4c 图注上版：含图页应有图注文本（caption 取自 figure_index）
+    # 4c 图注上版：含图页应有图注文本（caption 取自 figure_index），
+    # 且字号不低于 12pt（v1.7 用 10pt 被视觉核验判投影不可读，已修）
     cap_ok = any("Validation R2" in t or "Test R2 of four models" in t
                  for t in texts)
-    rec("图注上版: 含图页挂 10pt 图注文本框", cap_ok)
-    # 4d 缩排公式单测：小盒长文 → 缩到 [11, base) 区间
-    need, have, of = pptx_kit.estimate_overflow(
-        (0, 0, 2000000, 500000), ["x" * 200], 16)
-    shrunk = max(11.0, 16 * (have / float(need)) ** 0.5) if of else 16.0
-    rec("缩排: 溢出时自动缩字号", of and 11.0 <= shrunk < 16.0,
-        "need=%d have=%d shrunk=%.1f" % (need, have, shrunk))
+    rec("图注上版: 含图页挂图注文本框", cap_ok)
+
+    # 4d 视觉代理核验（无渲染器闭环）：成品不得有硬视觉缺陷。
+    # v1.7 掉分教训——本机看不到成品就改页面，会把图注压正文、
+    # 字号缩到不可读这类缺陷直接交给评审。此项是本地闸门。
+    vp_path = os.path.join(out, "visual_probe.json")
+    proc = run_script("visual_probe.py", "--pptx",
+                      os.path.join(out, "presentation.pptx"),
+                      "--out", vp_path, "--min-font", "14")
+    vpr = json.load(open(vp_path, encoding="utf-8"))
+    rec("visual_probe: 成品无硬视觉缺陷",
+        proc.returncode == 0 and vpr["summary"]["hard_issues"] == 0,
+        "hard=%s warn=%s" % (vpr["summary"]["hard_issues"],
+                             vpr["summary"]["warnings"]))
+    # 4d2 负向：注入 10pt 正文必须被抓（证明该闸门有效，不是空过）
+    bad_pptx = os.path.join(wd, "vp_bad.pptx")
+    pkgb = pptx_kit.Pkg(os.path.join(out, "presentation.pptx"))
+    spb = pkgb.slide_part_names()[3]
+    rootb = pkgb.read_xml(spb)
+    for rpr in rootb.iter(pptx_kit.qn("a:rPr")):
+        rpr.set("sz", "800")  # 8pt
+    pkgb.write_xml(spb, rootb)
+    pkgb.save(bad_pptx)
+    proc = run_script("visual_probe.py", "--pptx", bad_pptx,
+                      "--out", os.path.join(wd, "vp_bad.json"))
+    vpb = json.load(open(os.path.join(wd, "vp_bad.json"), encoding="utf-8"))
+    rec("visual_probe: 8pt 字号必被抓",
+        proc.returncode != 0 and vpb["summary"]["hard_issues"] >= 1,
+        "hard=%s" % vpb["summary"]["hard_issues"])
+
+    # 4d3 负向：元素整体移出页面必须被抓。
+    # 只在确有显式 xfrm 的页注入（占位符页常继承版式几何，无 a:off，
+    # 改不动会造成"假阴性"——测试本身无效而非闸门失效）
+    pkgc = pptx_kit.Pkg(os.path.join(out, "presentation.pptx"))
+    target, moved = None, 0
+    for spc in pkgc.slide_part_names():
+        rootc = pkgc.read_xml(spc)
+        offs = list(rootc.iter(pptx_kit.qn("a:off")))
+        if len(offs) >= 2:          # 含 pic/caption 的显式几何页
+            for off in offs:
+                off.set("x", "20000000")  # 超出页宽 12192000
+            moved = len(offs)
+            bad2 = os.path.join(wd, "vp_bad2.pptx")
+            pkgc.write_xml(spc, rootc)
+            pkgc.save(bad2)
+            target = spc
+            break
+    if target is None:
+        rec("visual_probe: 元素出界必被抓", False, "无显式 xfrm 页可注入")
+    else:
+        proc = run_script("visual_probe.py", "--pptx", bad2,
+                          "--out", os.path.join(wd, "vp_bad3.json"))
+        vpo = json.load(open(os.path.join(wd, "vp_bad3.json"),
+                             encoding="utf-8"))
+        rec("visual_probe: 元素出界必被抓",
+            proc.returncode != 0 and any(
+                i["type"] == "out_of_bounds"
+                for pg in vpo["pages"] for i in pg["issues"]),
+            "%d shapes moved off-page" % moved)
 
     # 4e 编排器端到端：run_pipeline 一条命令跑完 generate 链路
+    #    （用施工单副本：bind_figures 会就地规范化 png 绝对路径）
     pipe_out = os.path.join(wd, "pipe_output")
     case_path0 = os.path.join(fx, "case_pipe.json")
     json.dump({"case_id": "DEMO-PIPE-01",
@@ -190,9 +248,11 @@ def main():
                                    "export_artifact", "content_map",
                                    "compliance_checks", "exceptions"]},
               open(case_path0, "w", encoding="utf-8"))
+    wo_copy = os.path.join(wd, "wo_pipe.json")
+    shutil.copyfile(wo_path, wo_copy)
     proc = run_script("run_pipeline.py",
                       "--case", case_path0,
-                      "--workorder", wo_path,
+                      "--workorder", wo_copy,
                       "--paper", os.path.join(fx, "paper.pdf"),
                       "--template", os.path.join(fx, "target-template.pptx"),
                       "--workdir", os.path.join(wd, "pipe_work"),
@@ -211,11 +271,20 @@ def main():
     if os.path.exists(sm_path):
         sm = json.load(open(sm_path, encoding="utf-8"))
         step_names = [s["step"] for s in sm["steps"]]
-        rec("run_pipeline: 12 步摘要齐备且 provisional 先于 verify",
-            len(step_names) == 12
+        rec("run_pipeline: 14 步摘要齐备且 provisional 先于 verify",
+            len(step_names) == 14
             and step_names.index("result_provisional")
-            < step_names.index("verify_evidence"),
-            str(step_names[:4]) + "...")
+            < step_names.index("verify_evidence")
+            # 图必须在校验前渲染并绑定（v1.7 回归：先校验后渲染
+            # 导致 S6 必挂、真实案例交付缺图）
+            and step_names.index("render_used_figures")
+            < step_names.index("validate_workorder"),
+            str(step_names))
+        # 编排器成品必须无硬视觉缺陷（端到端含页面质量闸门）
+        rec("run_pipeline: 编排器成品视觉核验通过",
+            os.path.exists(os.path.join(pipe_out, "visual_probe.json"))
+            and json.load(open(os.path.join(pipe_out, "visual_probe.json"),
+                               encoding="utf-8"))["summary"]["pass"])
 
     # 5 证据核验：正向（含 V4 图注一致性）
     proc = run_script("verify_evidence.py",
@@ -241,6 +310,29 @@ def main():
                       "--content-map", bad_path,
                       "--out", os.path.join(wd, "vr_bad.json"))
     rec("verify_evidence: 改错必被抓", proc.returncode != 0)
+
+    # 6a2 跨栏拼接假引用必被抓为 warning（真实双栏论文实测：左栏句尾 +
+    #     右栏句头在朴素文本里相邻，可冒充逐字引用）
+    naive = "left tail ends here. right head begins without paper titles."
+    colorder = "left tail ends here.\n\nright head begins here separately."
+    cm_sp = {"pages": [{"page_no": 1, "claim": "x", "page_texts": [],
+                        "source_refs": [{"kind": "section", "ref": "S",
+                                         "quote": "ends here. right head begins without paper titles"}]}]}
+    rep_sp = __import__("verify_evidence").verify(naive, cm_sp, None, colorder)
+    rec("verify_evidence: 跨栏拼接假引用标 warning",
+        rep_sp["pass"] and any(
+            w["type"] == "quote_across_columns_suspect"
+            for w in rep_sp["warnings"]),
+        str([w["type"] for w in rep_sp["warnings"]]))
+    # 同栏真句（跨行但同栏）不得被误标
+    rep_ok = __import__("verify_evidence").verify(
+        "structured full text for 8.1M open access papers.",
+        {"pages": [{"page_no": 1, "claim": "x", "page_texts": [],
+                    "source_refs": [{"kind": "section", "ref": "S",
+                                     "quote": "structured full text for 8.1M open access papers"}]}]},
+        None, "structured full text for 8.1M open access papers.")
+    rec("verify_evidence: 同栏真句不误标",
+        rep_ok["pass"] and not rep_ok["warnings"])
 
     # 6b 图注一致性负向：把第 5 页 Figure 2 的图注换成 Figure 1 的（张冠李戴必被抓）
     cm2 = json.load(open(os.path.join(out, "content_map.json"), encoding="utf-8"))
@@ -414,6 +506,23 @@ def main():
 
     n_fail = sum(1 for _, ok, _ in RESULTS if not ok)
     print("\n%d/%d checks passed" % (len(RESULTS) - n_fail, len(RESULTS)))
+    if args.log:
+        # 只写相对路径与结论：绝对路径、子进程回显、shell 噪声一律去掉
+        lines = ["# 自测运行记录（真实运行输出，非手写）",
+                 "",
+                 "环境：Python 3.11 + poppler 24 + Pillow；日期见提交记录。",
+                 ""]
+        for name, ok, det in RESULTS:
+            mark = "PASS" if ok else "FAIL"
+            det = re.sub(r"[A-Za-z]:[/\\\\][^\s\"']+", "<local-path>",
+                         det or "")
+            det = det.replace("\\", "/")[:120]
+            lines.append("%-5s %-40s %s" % (mark, name, det))
+        lines.append("")
+        lines.append("%d/%d checks passed" % (len(RESULTS) - n_fail,
+                                              len(RESULTS)))
+        with open(args.log, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("\n".join(lines) + "\n")
     sys.exit(1 if n_fail else 0)
 
 
