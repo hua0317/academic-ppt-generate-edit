@@ -87,10 +87,19 @@ def find_gutter_px(rows_xs, wpx, step=2, lo_frac=0.35, hi_frac=0.65,
     return None
 
 
+def tool(name):
+    """钉住工具路径优先：resources.yaml 提供的 poppler 常在非 PATH 路径，
+    用环境变量 PDFTOTEXT/PDFTOPPM/PDFINFO 指定；缺省回退 PATH。"""
+    return os.environ.get(name.upper(), name)
+
+
 def run(cmd, timeout=120):
     # 一律按字节捕获再 UTF-8 解码：Windows 控制台 locale（GBK）下
     # text=True 会在非 GBK 字符上崩溃
-    proc = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    except OSError as exc:  # 工具不存在（env 覆盖路径错误等）
+        raise RuntimeError("tool launch failed %s: %s" % (cmd[0], exc))
     proc.stdout = proc.stdout.decode("utf-8", "replace")
     proc.stderr = proc.stderr.decode("utf-8", "replace")
     if proc.returncode != 0:
@@ -185,7 +194,7 @@ def find_captions(pages, max_caption_lines=6):
 def render_page(pdf, page_no, dpi, prefix):
     """pdftoppm 渲染单页 -> png 路径。"""
     out_prefix = "%s-p%03d" % (prefix, page_no)
-    run(["pdftoppm", "-png", "-r", str(dpi), "-f", str(page_no),
+    run([tool("pdftoppm"), "-png", "-r", str(dpi), "-f", str(page_no),
          "-l", str(page_no), pdf, out_prefix])
     expect = "%s-%03d.png" % (out_prefix, page_no)
     # 不同版本命名差异兜底
@@ -297,14 +306,46 @@ def main():
     ap.add_argument("--index", required=True)
     ap.add_argument("--dpi", type=int, default=200)
     ap.add_argument("--only", default=None, help="只处理指定编号，如 3 或 3a")
+    ap.add_argument("--index-only", action="store_true",
+                    help="只出题注索引（文本层，不渲染裁图）；配合 --only "
+                         "的两段式流程可省下未用图表的渲染预算")
     args = ap.parse_args()
 
     os.makedirs(args.outdir, exist_ok=True)
-    bbox = run(["pdftotext", "-bbox", args.pdf, "-"]).stdout
+    try:
+        bbox = run([tool("pdftotext"), "-bbox", args.pdf, "-"]).stdout
+    except RuntimeError as exc:
+        # 加密/损坏 PDF：明确退出码 5（paper_unreadable），不抛栈
+        with open(args.index, "w", encoding="utf-8") as fh:
+            json.dump({"pdf": args.pdf, "error": "paper_unreadable",
+                       "detail": str(exc)[:300], "figures": []},
+                      fh, ensure_ascii=False, indent=2)
+        print(json.dumps({"error": "paper_unreadable",
+                          "detail": str(exc)[:200]}, ensure_ascii=False))
+        sys.exit(5)
     pages = word_lines(bbox)
+    # 无文本层（扫描件/图片型 PDF）：全文档词数≈0。此时题注定位无从谈起，
+    # 明确退出码 4 供调用方走 OCR 降级路径（failure-catalog），不静默产出
+    # 空索引冒充"论文无图"。
+    total_words = sum(len(p["words"]) for p in pages)
+    if total_words < 20:
+        with open(args.index, "w", encoding="utf-8") as fh:
+            json.dump({"pdf": args.pdf, "error": "no_text_layer",
+                       "total_words": total_words,
+                       "hint": "scanned/image-only PDF; use ocr-tool per "
+                               "references/failure-catalog.md, then retry",
+                       "figures": []}, fh, ensure_ascii=False, indent=2)
+        print(json.dumps({"error": "no_text_layer",
+                          "total_words": total_words}, ensure_ascii=False))
+        sys.exit(4)
     caps = find_captions(pages)
     if args.only:
-        caps = [c for c in caps if c["label"] == args.only]
+        # 先按完整标签精确匹配（"Figure 2"）；无匹配再退到编号
+        # （"2" 会同时命中 Figure 2 与 Table 2——流程上应用完整标签）
+        exact = [c for c in caps if c["full_label"].lower()
+                 == args.only.lower()]
+        caps = exact if exact else \
+            [c for c in caps if c["label"] == args.only]
     # 同编号去重：真实论文中同一 (kind,label) 的题注只有一个；
     # 重复命中多为正文行首引用（如段首 "Table 4. On average..."）。
     # 优先保留带冒号分隔的条目（题注风格），其余保留阅读顺序首条并记不确定。
@@ -332,6 +373,19 @@ def main():
             c["dup_note"] = "duplicate label occurrences; kept best candidate"
         dedup.append(c)
     caps = dedup
+
+    # --index-only：纯文本层索引，不渲染。两段式流程的第一段。
+    if args.index_only:
+        idx = [{"label": c["full_label"], "label_no": c["label"],
+                "kind": c["kind"], "page": c["page_idx"] + 1,
+                "caption_text": c["caption_text"],
+                "dup_note": c.get("dup_note")} for c in caps]
+        with open(args.index, "w", encoding="utf-8") as fh:
+            json.dump({"pdf": args.pdf, "index_only": True,
+                       "figures": idx}, fh, ensure_ascii=False, indent=2)
+        print(json.dumps({"figures": len(idx), "index_only": True,
+                          "written": args.index}, ensure_ascii=False))
+        sys.exit(0 if idx else 3)
 
     index = []
     for c in caps:
@@ -497,11 +551,32 @@ def main():
         })
 
     os.makedirs(os.path.dirname(os.path.abspath(args.index)), exist_ok=True)
+    # 选择性渲染（--only 多轮调用）合并写回：同编号条目替换为新渲染的
+    # 完整条目，未渲染条目保留并标 rendered=false，verify 与构建只看
+    # rendered 条目。
+    merged = index
+    if args.only and os.path.exists(args.index):
+        try:
+            with open(args.index, encoding="utf-8") as fh:
+                old = json.load(fh).get("figures", [])
+            by_label = {}
+            for e in old:
+                e.setdefault("rendered", "png" in e)
+                by_label[e["label"]] = e
+            for e in index:
+                e["rendered"] = True
+                by_label[e["label"]] = e
+            merged = list(by_label.values())
+        except Exception:
+            merged = index
+    else:
+        for e in merged:
+            e.setdefault("rendered", True)
     with open(args.index, "w", encoding="utf-8") as fh:
-        json.dump({"pdf": args.pdf, "dpi": dpi, "figures": index},
+        json.dump({"pdf": args.pdf, "dpi": dpi, "figures": merged},
                   fh, ensure_ascii=False, indent=2)
-    print(json.dumps({"figures": len(index), "written": args.index},
-                     ensure_ascii=False))
+    print(json.dumps({"figures": len(merged), "rendered_this_run": len(index),
+                      "written": args.index}, ensure_ascii=False))
     if not index:
         sys.exit(3)
 
