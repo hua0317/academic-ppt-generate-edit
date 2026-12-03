@@ -103,6 +103,22 @@ def main():
     rec("结构: 图在位", "Figure 1" in texts[3] or any(
         "media/image" in n for n in pkg.parts))
 
+    # 4b 确定性：同输入双跑字节一致（重复运行不塌版的可复跑证据）
+    import hashlib
+    out2 = os.path.join(wd, "output_run2")
+    proc = run_script("build_deck.py", "--workorder", wo_path,
+                      "--template", os.path.join(fx, "target-template.pptx"),
+                      "--workdir", os.path.join(wd, "w2"),
+                      "--out", os.path.join(out2, "presentation.pptx"),
+                      "--report", os.path.join(out2, "build_report.json"),
+                      "--content-map", os.path.join(out2, "content_map.json"))
+    h1 = hashlib.sha256(open(os.path.join(out, "presentation.pptx"),
+                             "rb").read()).hexdigest()
+    h2 = hashlib.sha256(open(os.path.join(out2, "presentation.pptx"),
+                             "rb").read()).hexdigest()
+    rec("确定性: 同输入双跑字节一致", proc.returncode == 0 and h1 == h2,
+        "run1=%s run2=%s" % (h1[:10], h2[:10]))
+
     # 5 证据核验：正向（含 V4 图注一致性）
     proc = run_script("verify_evidence.py",
                       "--source-text", os.path.join(fx, "paper.txt"),
@@ -221,6 +237,18 @@ def main():
         rec("edit: 备注为第二版（就地替换）", "第二版备注" in ntext)
     else:
         rec("edit: 备注为第二版（就地替换）", False, "no notes rel on slide 2")
+
+    # 7c diff_decks：逐页 diff 与 ops 一一对应（ops 未指定页必须 unchanged）
+    proc = run_script("diff_decks.py",
+                      "--before", os.path.join(wd, "we", "before_snapshot.pptx"),
+                      "--after", os.path.join(out2, "presentation.pptx"),
+                      "--out", os.path.join(out2, "deck_diff.json"))
+    dd = json.load(open(os.path.join(out2, "deck_diff.json"), encoding="utf-8"))
+    changes = {p["page_no"]: p["change"] for p in dd["pages"]}
+    rec("diff_decks: 逐页 diff 与 ops 对应",
+        proc.returncode == 0 and changes.get(1) == "modified"
+        and changes.get(2) == "modified" and changes.get(3) == "added",
+        str(changes))
 
     # 7b edit: replace_image 原位换图（几何/关系/母版不动）
     shutil.copyfile(os.path.join(out, "presentation.pptx"),
