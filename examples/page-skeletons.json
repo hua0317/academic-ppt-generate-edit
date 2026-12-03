@@ -1,0 +1,62 @@
+{
+  "doc": "页面骨架库：每种叙事角色的可复用页面骨架。骨架规定槽位语义与证据要求，实例化时填入事实表内容即得 workorder 页。详见 references/page-skeletons.md。",
+  "skeletons": [
+    {
+      "id": "sk-title", "role": "title",
+      "purpose": "一句话定位工作价值",
+      "slots": {"title": "工作名+核心结果（≤30字）", "subtitle": "作者/单位/场合", "bullets": []},
+      "evidence": "摘要主结论 quote",
+      "notes_fn": "30 秒开场：问题一句话 + 结果一句话 + 预告主线"
+    },
+    {
+      "id": "sk-context", "role": "context",
+      "purpose": "应用需求 → 现有缺口",
+      "slots": {"title": "背景主张句", "bullets": ["需求事实≤20字", "缺口事实≤20字"]},
+      "evidence": "引言段落 quote ×2",
+      "notes_fn": "过渡：从需求引到缺口，为下一页问题铺垫"
+    },
+    {
+      "id": "sk-question", "role": "question",
+      "purpose": "把缺口收敛成可回答的研究问题",
+      "slots": {"title": "研究问题句", "bullets": ["子问题/假设≤20字"]},
+      "evidence": "引言结尾或相关工作 quote",
+      "notes_fn": "强调问题边界：不解决什么也要说清"
+    },
+    {
+      "id": "sk-method", "role": "method",
+      "purpose": "方法一页讲完：输入→关键模块→输出",
+      "slots": {"title": "方法主张句", "figure": "框架图（全文一图优先）", "bullets": ["模块≤20字", "关键设置≤20字"]},
+      "evidence": "方法节 quote + 框架图 caption",
+      "notes_fn": "只讲决策与权衡，参数细节备询再答"
+    },
+    {
+      "id": "sk-evidence", "role": "evidence",
+      "purpose": "主实验结果：一图一表一结论",
+      "slots": {"title": "结果主张句（含关键数字）", "figure": "主结果图/表", "bullets": ["数字对比≤20字", "条件说明≤20字"]},
+      "evidence": "结果节 quote + 图/表 caption（V4 一致性核验）",
+      "notes_fn": "先指图讲趋势再报数字；基准与公平性备询"
+    },
+    {
+      "id": "sk-ablation", "role": "result",
+      "purpose": "消融/分析：结论归因",
+      "slots": {"title": "消融主张句", "figure": "消融表/图", "bullets": ["增益分解≤20字"]},
+      "evidence": "消融节 quote + caption",
+      "notes_fn": "提醒听众消融≠独立测试集结论"
+    },
+    {
+      "id": "sk-limitations", "role": "limitations",
+      "purpose": "边界与局限，诚实陈述",
+      "slots": {"title": "局限主张句", "bullets": ["适用边界≤20字", "未解决问题≤20字"]},
+      "evidence": "讨论/局限节 quote",
+      "notes_fn": "预判评审追问，给出已做缓解"
+    },
+    {
+      "id": "sk-conclusion", "role": "conclusion",
+      "purpose": "复述主结论与两个关键数字",
+      "slots": {"title": "结论主张句（含数字）", "bullets": ["贡献一≤20字", "贡献二≤20字"]},
+      "evidence": "结论节 quote",
+      "notes_fn": "20 秒收尾 + 下一步方向（未展开则明说）"
+    }
+  ],
+  "usage": "workorder.slides[].skeleton_id 引用；实例化后仍须过 validate S1–S8（骨架不豁免密度与证据约束）。"
+}
